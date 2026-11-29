@@ -7,13 +7,16 @@ import type {
   BookStats,
   Chapter,
   ReaderSettings,
+  ReadingDay,
   ReadingPosition,
+  ReadingTime,
   VocabularyEntry,
 } from '../reader/types';
+import { localDateKey } from '../reader/reading-time';
 import { normalizeSettings, SETTINGS_KEY } from '../reader/settings';
 
 const DB_NAME = 'duoreader';
-const DB_VERSION = 6;
+const DB_VERSION = 7;
 
 export interface LibraryBook {
   id: string;
@@ -55,6 +58,8 @@ interface DuoReaderDB extends DBSchema {
     indexes: { 'by-book': string };
   };
   positions: { key: string; value: ReadingPosition };
+  reading: { key: string; value: ReadingTime };
+  readingDays: { key: string; value: ReadingDay };
   settings: { key: string; value: ReaderSettings };
   annotations: {
     key: string;
@@ -162,6 +167,12 @@ function database(): Promise<IDBPDatabase<DuoReaderDB>> {
           }
           cursor = await cursor.continue();
         }
+      }
+      if (oldVersion < 7) {
+        // One total per edition (deleted with the book) and one total per local
+        // day (a reading log that survives deleting the book).
+        db.createObjectStore('reading', { keyPath: 'bookId' });
+        db.createObjectStore('readingDays', { keyPath: 'date' });
       }
     },
   }).catch((cause: unknown) => {
@@ -299,6 +310,50 @@ export async function savePosition(position: ReadingPosition): Promise<void> {
   await db.put('positions', position);
 }
 
+export async function getReadingTime(bookId: string): Promise<ReadingTime | null> {
+  const db = await database();
+  return (await db.get('reading', bookId)) ?? null;
+}
+
+export async function listReadingTimes(): Promise<ReadingTime[]> {
+  const db = await database();
+  return db.getAll('reading');
+}
+
+export async function getReadingDay(date: string): Promise<ReadingDay | null> {
+  const db = await database();
+  return (await db.get('readingDays', date)) ?? null;
+}
+
+/**
+ * Adds one committed session to its book and to the local day it ended on.
+ * Both records change in one transaction, so the daily total can never lose a
+ * session the per-book total counted.
+ */
+export async function addReadingTime(
+  bookId: string,
+  seconds: number,
+  at = Date.now(),
+): Promise<void> {
+  const whole = Math.round(seconds);
+  if (!Number.isFinite(whole) || whole <= 0) return;
+
+  const db = await database();
+  const tx = db.transaction(['reading', 'readingDays'], 'readwrite');
+  const totals = tx.objectStore('reading');
+  const total = await totals.get(bookId);
+  await totals.put({
+    bookId,
+    seconds: (total?.seconds ?? 0) + whole,
+    updatedAt: at,
+  });
+  const date = localDateKey(at);
+  const days = tx.objectStore('readingDays');
+  const day = await days.get(date);
+  await days.put({ date, seconds: (day?.seconds ?? 0) + whole });
+  await tx.done;
+}
+
 export async function loadSettings(): Promise<ReaderSettings> {
   const db = await database();
   return normalizeSettings(await db.get('settings', SETTINGS_KEY));
@@ -426,7 +481,15 @@ export async function listPairAnnotations(
 export async function deleteBook(id: string): Promise<void> {
   const db = await database();
   const tx = db.transaction(
-    ['books', 'content', 'images', 'positions', 'annotations', 'glossaries'] as const,
+    [
+      'books',
+      'content',
+      'images',
+      'positions',
+      'reading',
+      'annotations',
+      'glossaries',
+    ] as const,
     'readwrite',
   );
   const images = tx.objectStore('images');
@@ -439,5 +502,8 @@ export async function deleteBook(id: string): Promise<void> {
   await tx.objectStore('content').delete(id);
   await tx.objectStore('books').delete(id);
   await tx.objectStore('positions').delete(id);
+  // The day's total is a reading log, not a fact about this edition, so it
+  // stays after the book is gone.
+  await tx.objectStore('reading').delete(id);
   await tx.done;
 }

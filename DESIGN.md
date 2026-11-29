@@ -62,7 +62,7 @@ Failure cases: malformed ZIP, untranslated paragraph, iOS storage eviction, app 
 | Must | Offline app shell, installable to Home Screen, safe-area-aware layout |
 | Should | Import report: chapter/pair/image counts, untranslated blocks, warnings |
 | Should | Render text-only blocks source-only instead of dropping them |
-| Could | Display mode from a `Display` row in the `Aa` sheet: sentence-by-sentence (default) and paragraph-by-paragraph with a side-by-side layout once the reader column reaches 40rem (shipped in 0.6.0); `Languages` row (`both`, source only, translation only) and `Order` row (shipped in 0.8.0/0.9.0, §18); library backup/export; search |
+| Could | Display mode from a `Display` row in the `Aa` sheet: sentence-by-sentence (default) and paragraph-by-paragraph with a side-by-side layout once the reader column reaches 40rem (shipped in 0.6.0); `Languages` row (`both`, source only, translation only) and `Order` row (shipped in 0.8.0/0.9.0, §18); reading time per book and per day on the Library (shipped in 0.20.0, §21); library backup/export; search |
 
 ## 6. Data and domain
 
@@ -458,6 +458,7 @@ that can silently damage a reader's setup, so the rules below are pinned by
 |Reader settings|`settings`|`reader`|Global, one record|Never read or written|
 |Book content|`books`, `content`, `images`|`book-<sha256>`|Per book, immutable|Replaced wholesale for the same id; `importedAt` kept|
 |Reading position|`positions`|`book-<sha256>`|Per book|Resolved by pair id first, chapter index second|
+|Reading time|`reading` (book), `readingDays` (local date)|`book-<sha256>`; `YYYY-MM-DD`|Book total per edition; day total global|Book total kept; day total kept; both untouched by import. The book total is deleted with the book; the day log is not|
 |Annotations|`annotations`|`id`; `by-book`, `by-book-pair`, `by-book-chapter`|Per book|Kept for the same id; deleted with the book|
 |Vocabulary|`vocabulary`|`id`; `by-book`, `by-book-pair`, `by-term`, `by-status`, `by-languages`|Global user state; carries title, chapter, and language pair; grouped by pair|Never read or written; kept on re-import and after book deletion|
 |Book glossary|`glossaries`|`bookId`|Per book, immutable edition data|Replaced with the book; deleted with it; never user state|
@@ -512,6 +513,11 @@ Rules:
     package, stored per `bookId`, and never turned into vocabulary on import.
     The word sheet shows it read-only; only an explicit `Save` copies it into a
     vocabulary record with `glossSource`/`glossId` provenance.
+11. **Reading time has two scopes.** `reading` holds one accumulated total per
+    edition; a re-import keeps it, deleting the book removes it. `readingDays`
+    holds one total per local calendar date across all books and is a reading
+    log, not a fact about an edition, so deleting a book leaves the day's total
+    intact. Neither store is written by import.
 
 Consequence worth stating plainly: a re-import cannot reset reader settings —
 no import path writes that record. Two cases look like it did:
@@ -598,3 +604,45 @@ it on the backdrop. The Pinyin row made the sheet ~90% of the viewport, so the
 symptom appeared two releases after its cause — and Chromium, the only engine
 in CI, did not reproduce it, which is why two event-based patches could ship
 without either of them being caught.
+
+## 21. Reading time
+
+Reading time answers two questions: how long has this book been read in total,
+and how long did I read today across all books. It is deliberately approximate;
+the goal is a believable log, not a stopwatch.
+
+**Session model.** A session starts when a chapter is first painted for a book.
+Activity is the app pane scrolling, a pointer press, or a key press — the
+actions a reader makes while continuing to read. The session credit is the span
+from the start to the last activity, measured in whole seconds, rounded up to
+whole minutes, plus one grace minute: the reader may finish the page without
+touching the screen. Opening a book and leaving again immediately therefore
+credits one minute, not two. If the last scroll was three minutes ago and the
+reader leaves now, nothing after that scroll is counted.
+
+**Commit points.** A session ends when the reader goes to the Library, opens
+another book, hides the app, or the page is dismissed. A one-minute checkpoint
+writes only elapsed whole seconds, so a crash or a killed tab loses at most the
+last minute; the final commit replaces that partial credit with the rounded
+total. Hiding the app ends the session, so time spent in another app is never
+counted; returning starts a new session, whose grace minute is the cost of the
+app switch. A session that crosses midnight lands in the day it is committed.
+
+**Storage.** DB v7 adds `reading` (`bookId` → seconds) and `readingDays`
+(`YYYY-MM-DD` local → seconds). Both are written in one transaction by
+`addReadingTime`, so the day total can never miss a book total. The book total
+survives a re-import and is deleted with the book; the day total survives
+deleting the book, because it is a log of the reader's day, not a property of an
+edition (§19 rule 11). Import never writes either store.
+
+**Display.** Each library card appends `Read N min` (or `N h M min`) before its
+import date; the shelf shows `Today · N min` above the cards. Stored seconds
+round up at display, so a partial checkpoint still shows a whole minute. The
+reading screen stays free of counters: the feature is a shelf statistic, not a
+target.
+
+**Known approximations.** Day attribution uses the commit timestamp, so a
+session straddling midnight is credited to the day it ends. An app switch costs
+one grace minute even if the reader returns without reading. These are accepted
+for a personal log; anything more precise needs per-second events and a
+background timer the platform does not guarantee in a PWA.

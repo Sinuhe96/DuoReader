@@ -123,6 +123,20 @@ input {
   align-items: center;
 }
 
+/* The reading log sits between the shelf actions and the books: one number for
+   today, while each card keeps its own accumulated total. */
+.library-today {
+  margin: 1.25rem 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.library-today + .book-list,
+.library-today + .empty {
+  margin-top: 0.6rem;
+}
+
 .book-list {
   display: grid;
   /* `minmax(0, 1fr)`, not the default `auto`: a nowrap title must not widen

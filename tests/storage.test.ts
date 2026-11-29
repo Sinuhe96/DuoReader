@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as library from '../src/storage/library';
+import { localDateKey } from '../src/reader/reading-time';
 import type {
   Annotation,
   Book,
@@ -325,6 +326,36 @@ describe('library storage', () => {
       languageOrder: 'target-first',
       pinyin: 'sentence',
     });
+  });
+
+  it('accumulates reading time per book and per local day', async () => {
+    await library.saveBook(book);
+    const morning = new Date(2026, 10, 29, 9, 0).getTime();
+    const evening = new Date(2026, 10, 29, 21, 0).getTime();
+    const nextDay = new Date(2026, 10, 30, 8, 0).getTime();
+
+    await library.addReadingTime(book.id, 60, morning);
+    await library.addReadingTime(book.id, 120, evening);
+    await library.addReadingTime('other-book', 300, evening);
+    await library.addReadingTime(book.id, 30, nextDay);
+
+    expect((await library.getReadingTime(book.id))?.seconds).toBe(210);
+    expect(
+      (await library.listReadingTimes()).map((row) => row.bookId).sort(),
+    ).toEqual([book.id, 'other-book'].sort());
+    expect((await library.getReadingDay(localDateKey(evening)))?.seconds).toBe(480);
+    expect((await library.getReadingDay(localDateKey(nextDay)))?.seconds).toBe(30);
+  });
+
+  it('forgets a deleted book’s total but keeps the day’s reading log', async () => {
+    await library.saveBook(book);
+    const at = new Date(2026, 10, 29, 20, 0).getTime();
+    await library.addReadingTime(book.id, 180, at);
+
+    await library.deleteBook(book.id);
+
+    expect(await library.getReadingTime(book.id)).toBeNull();
+    expect((await library.getReadingDay(localDateKey(at)))?.seconds).toBe(180);
   });
 
   it('round-trips annotations per book', async () => {

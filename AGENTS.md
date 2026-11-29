@@ -27,23 +27,24 @@ compact. Add new documents to the table above.
 | `src/build-info.ts` | `BUILD_INFO` injected at build time; `formatBuildTag` |
 |`src/reader/parse.ts`|Outer ZIP → `reader-master.epub` → OPF/NCX/spine → chapters, pairs, images, optional edition glossary, stats, warnings; computes `book.id`; contract in `DATA-FORMAT.md`|
 | `src/reader/archive.ts` | ZIP access and XML parsing helpers; `ImportError` for user-facing failures |
-| `src/reader/types.ts` | `Book`, `Chapter`, `Block`, `Pair`, `InlineRun`, `Annotation`, `BookGloss`, `VocabularyEntry`, `ReaderSettings`, `DisplayMode`, `LanguagesMode`, `LanguageOrder`, `PinyinMode`, `ReadingPosition`, `ReaderTheme`/`ReaderPalette` |
+| `src/reader/types.ts` | `Book`, `Chapter`, `Block`, `Pair`, `InlineRun`, `Annotation`, `BookGloss`, `VocabularyEntry`, `ReaderSettings`, `DisplayMode`, `LanguagesMode`, `LanguageOrder`, `PinyinMode`, `ReadingPosition`, `ReadingTime`, `ReadingDay`, `ReaderTheme`/`ReaderPalette` |
 | `src/reader/paragraph.ts` | `blockParagraph(block)` — `InlineRun[]` for source (offset gaps) and target (single-space join), plus `ranges` mapping each pair to DOM text offsets; `paragraphPinyin(block)` for a block's one-line pinyin; render-time only |
 | `src/reader/marks.ts` | `markTextRange(line, start, end, className)` — splits text nodes and wraps a range in `<mark>`; skips `.pinyin`; returns the marks so a word can carry its annotation id; never `innerHTML` |
 | `src/reader/words.ts` | `wordAt(text, offset, lang)` (`Intl.Segmenter`), `adjacentWords`/`extendWordRange` for phrase ranges, `pairTextMap` (pair string ↔ DOM runs, breaks included), `glossAt` (overlap then exact term) and `glossSpanAt` (longest covering gloss), `countWords`; pure, unit-tested |
 | `src/reader/vocabulary.ts` | Words screen logic: `groupVocabulary` (one group per language pair, largest first, newest-first rows), `filterVocabulary`, `statusCounts`, `languageName`/`pairTitle`, `vocabularyCsv` (Anki field order), `vocabularyFileName`; pure, unit-tested |
 | `src/reader/position.ts` | `textPairId`, `firstPairId` (pairs first, then a plain chapter's first text block), `chapterForPair` (pair id → owning chapter, text passages included), `progressAt` — pair-based progress |
 | `src/reader/settings.ts` | Defaults, normalization, themes, `DISPLAY_MODES`, `LANGUAGE_MODES`, `LANGUAGE_ORDERS`, `PINYIN_MODES`, `resolveTheme`, `THEME_COLORS`, `THEME_HINT_KEY` |
+| `src/reader/reading-time.ts` | Session minutes (rounded-up span plus the grace minute), `localDateKey`, `formatReadingTime`; pure, unit-tested |
 | `src/reader/fonts.json` | Font catalog (`id`, `label`, `stack`, `default`) |
 | `src/reader/fonts.ts` | Catalog accessors: `READER_FONTS`, `DEFAULT_FONT_ID`, `normalizeFontId`, `fontStack` |
-| `src/storage/library.ts` | IndexedDB (idb) v6: books, content, images, positions, settings, annotations (by book, pair, chapter), vocabulary (by book, pair, term, status, languages), glossaries (by book); `ensurePersistent` |
+| `src/storage/library.ts` | IndexedDB (idb) v7: books, content, images, positions, reading totals (by book), reading days (by local date), settings, annotations (by book, pair, chapter), vocabulary (by book, pair, term, status, languages), glossaries (by book); `ensurePersistent` |
 | `src/styles.css` | Theme variables, reader typography, library, sheet/dialog styles |
 | `vite.config.ts` | Base `/DuoReader/`, git-derived build identity, `build-manifest.json` plugin, PWA/precache |
 | `tools/bepub/build.ts` | Story collection front-end: `book.json` + story JSON → neutral emitter; deterministic BePub ZIP |
 | `tools/bepub/emit.ts` | Neutral BePub emitter: chapters/blocks → OPF, NCX, XHTML, `reader-master.epub`, `manifest.json`; shared by stories and the aligner |
 | `tools/align/` | Two-edition aligner: EPUB and PDF-OCR adapters, sentence DP, review HTML, aligned-book emitter; `npm run align -- out/align/<case>/case.json` |
 | `stories/<collection>/` | Authored collections: `book.json`, verbatim model story JSON, images; built into `out/books/*.zip` (gitignored) |
-| `tests/*.test.ts` | Vitest: parse (offsets, inline runs, pinyin), paragraph derivation, position, settings, storage, build info, BePub builder |
+| `tests/*.test.ts` | Vitest: parse (offsets, inline runs, pinyin), paragraph derivation, position, reading time, settings, storage, build info, BePub builder |
 | `tests/e2e/*.spec.ts` | Playwright against `dist/`; `book-fixture.ts` builds a tiny EPUB |
 | `.github/workflows/` | CI: install, test, build, Playwright, deploy to Pages |
 
@@ -92,9 +93,11 @@ the gate. CI checks out full history because the build number is the commit coun
 11. **State ownership is fixed** (`DESIGN.md` §19): settings are one global
     record and import never writes them; content is per book and replaced on
     re-import; a position is per book and resolves by pair id before chapter
-    index; annotations and the edition glossary are per book, and vocabulary is
-    global user state that survives both a re-import and a book deletion, and is
-    grouped by its stored language pair (`by-languages`), never by the open book.
+    index; annotations and the edition glossary are per book; reading time is
+    per book plus a global local-day log (the book total is deleted with the
+    book, the day log is not); and vocabulary is global user state that
+    survives both a re-import and a book deletion, and is grouped by its stored
+    language pair (`by-languages`), never by the open book.
     `tests/e2e/state-contract.spec.ts` pins all the rules; classify any new
     persistent state there, and extend that test, before adding it.
 12. **A modal sheet owns the gesture.** The viewport never scrolls (`html` and
@@ -348,10 +351,19 @@ the gate. CI checks out full history because the build number is the commit coun
 
 ## 7. Current state (2026-11-27)
 
-- Version 0.19.1; display modes, inline runs, the three language modes,
-  language order, pinyin, and the L0–L2 Words screen and word card are in the
-  app code; latest pushes may be ahead of the deployed build shown in the
-  Library tag.
+- Version 0.20.0; display modes, inline runs, the three language modes,
+  language order, pinyin, reading time, and the L0–L2 Words screen and word card
+  are in the app code; latest pushes may be ahead of the deployed build shown in
+  the Library tag.
+- 0.20.0 adds reading-time tracking. A session starts when a chapter is painted
+  and ends on Library, another book, a hidden app, or page dismissal; the credit
+  is the span to the last scroll/tap/key in whole seconds, rounded up to whole
+  minutes plus one grace minute. A one-minute checkpoint limits crash loss. The
+  Library card shows `Read N min` and the shelf shows `Today · N min`. DB v7
+  adds `reading` (per book, kept by re-import, deleted with the book) and
+  `readingDays` (local date, kept after deletion). Pure rules live in
+  `src/reader/reading-time.ts`; `reading-time.spec.ts` covers accumulation,
+  reload, and deletion in Chromium and WebKit.
 - 0.19.1 lets a Vietnamese word span syllables. `Intl.Segmenter` returns
   syllables, so in Vietnamese the Word panel lists the adjacent words as chips
   (`‹ Tôi`, `nghi ›`); one tap extends the captured range and `Reset` returns

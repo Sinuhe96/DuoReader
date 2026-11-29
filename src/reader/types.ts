@@ -78,6 +78,19 @@ export interface ReadingPosition {
   updatedAt: number;
 }
 
+/** Accumulated reading time for one edition, in seconds. */
+export interface ReadingTime {
+  bookId: string;
+  seconds: number;
+  updatedAt: number;
+}
+
+/** One local calendar day's reading across every book, in seconds. */
+export interface ReadingDay {
+  date: string;
+  seconds: number;
+}
+
 /**
  * One stored mark. Offsets are character positions into the pair's source or
  * target string, and `text` is the exact slice so a re-import that changed the

@@ -19,15 +19,26 @@ function readState(page: Page) {
         request.onsuccess = () => resolve(request.result as T[]);
         request.onerror = () => reject(request.error);
       });
-    const [settings, positions, annotations, vocabulary, glossaries] = await Promise.all([
-      all<Record<string, unknown>>('settings'),
-      all<{ bookId: string; chapterIndex: number; pairId: string | null }>('positions'),
-      all<Record<string, unknown>>('annotations'),
-      all<Record<string, unknown>>('vocabulary'),
-      all<Record<string, unknown>>('glossaries'),
-    ]);
+    const [settings, positions, annotations, vocabulary, glossaries, reading, readingDays] =
+      await Promise.all([
+        all<Record<string, unknown>>('settings'),
+        all<{ bookId: string; chapterIndex: number; pairId: string | null }>('positions'),
+        all<Record<string, unknown>>('annotations'),
+        all<Record<string, unknown>>('vocabulary'),
+        all<Record<string, unknown>>('glossaries'),
+        all<{ bookId: string; seconds: number }>('reading'),
+        all<{ date: string; seconds: number }>('readingDays'),
+      ]);
     db.close();
-    return { settings: settings[0], positions, annotations, vocabulary, glossaries };
+    return {
+      settings: settings[0],
+      positions,
+      annotations,
+      vocabulary,
+      glossaries,
+      reading,
+      readingDays,
+    };
   });
 }
 
@@ -103,6 +114,14 @@ test('reader settings and the reading position survive a re-import', async ({ pa
   });
 
   await page.getByRole('button', { name: 'Library' }).click();
+  // Leaving the reader commits the session; wait for the library to read it.
+  await expect(page.locator('.library-today')).toBeVisible();
+  const committed = await readState(page);
+  expect(committed.reading).toHaveLength(1);
+  expect(committed.reading[0].seconds).toBeGreaterThanOrEqual(60);
+  expect(committed.reading[0].seconds % 60).toBe(0);
+  expect(committed.readingDays).toHaveLength(1);
+
   await page.locator('input[type="file"]').setInputFiles(path);
   await expect(page.locator('[data-pair-id="p2"]')).toBeVisible();
 
@@ -111,6 +130,8 @@ test('reader settings and the reading position survive a re-import', async ({ pa
   expect(after.settings).toEqual(before.settings);
   expect(after.annotations).toEqual(before.annotations);
   expect(after.annotations).toHaveLength(1);
+  expect(after.reading).toEqual(committed.reading);
+  expect(after.readingDays).toEqual(committed.readingDays);
   await expect(page.locator('.paragraph mark.reader-highlight')).toHaveText(
     'Sentence 2. The reader turns the page.',
   );

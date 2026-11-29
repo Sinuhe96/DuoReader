@@ -7,6 +7,12 @@ import { parseBePubZip } from './reader/parse';
 import { blockParagraph, paragraphPinyin, type PairRange } from './reader/paragraph';
 import { chapterForPair, firstPairId, progressAt, textPairId } from './reader/position';
 import {
+  formatReadingTime,
+  localDateKey,
+  READING_GRACE_MS,
+  sessionReadingMinutes,
+} from './reader/reading-time';
+import {
   adjacentWords,
   countWords,
   extendWordRange,
@@ -38,20 +44,24 @@ import {
   type Pair,
   type ReaderSettings,
   type ReadingPosition,
+  type ReadingTime,
   type VocabularyEntry,
 } from './reader/types';
 import {
+  addReadingTime,
   deleteAnnotation,
   deleteBook,
   ensurePersistent,
   findVocabularyEntry,
   findVocabularyEntryAt,
   getPosition,
+  getReadingDay,
   listBookAnnotations,
   listChapterAnnotations,
   listBooks,
   listPairAnnotations,
   listPositions,
+  listReadingTimes,
   listVocabulary,
   loadBook,
   loadSettings,
@@ -116,6 +126,13 @@ let pairsById = new Map<string, Pair>();
 let paragraphRanges = new WeakMap<HTMLElement, PairRange[]>();
 let tapOrigin: { x: number; y: number; at: number } | null = null;
 let learningOpening = false;
+let readingSession: {
+  bookId: string;
+  startedAt: number;
+  lastAt: number;
+  writtenSeconds: number;
+} | null = null;
+let readingCheckpoint: number | undefined;
 
 function revokeImageUrls(): void {
   for (const url of imageUrls) URL.revokeObjectURL(url);
@@ -1183,6 +1200,7 @@ function openWords(): void {
 
 async function renderLibrary(error?: string): Promise<void> {
   clearPositionTimer();
+  await endReadingSession();
   revokeImageUrls();
   book = null;
   chapter = null;
@@ -1248,14 +1266,30 @@ async function renderLibrary(error?: string): Promise<void> {
   let loadError = error;
   let books: LibraryBook[] = [];
   let positions = new Map<string, ReadingPosition>();
+  let reading = new Map<string, ReadingTime>();
+  let todaySeconds = 0;
   let persistent = true;
   try {
-    const [shelf, savedPositions] = await Promise.all([listBooks(), listPositions()]);
+    const [shelf, savedPositions, savedReading, today] = await Promise.all([
+      listBooks(),
+      listPositions(),
+      listReadingTimes(),
+      getReadingDay(localDateKey(Date.now())),
+    ]);
     books = shelf;
     positions = new Map(savedPositions.map((position) => [position.bookId, position]));
+    reading = new Map(savedReading.map((entry) => [entry.bookId, entry]));
+    todaySeconds = today?.seconds ?? 0;
     persistent = await ensurePersistent();
   } catch (cause) {
     loadError = importError(cause, 'The library could not be opened.');
+  }
+
+  if (books.length > 0 || todaySeconds > 0) {
+    const todayLine = document.createElement('p');
+    todayLine.className = 'library-today';
+    todayLine.textContent = `Today · ${formatReadingTime(todaySeconds)}`;
+    screen.append(todayLine);
   }
 
   if (loadError) {
@@ -1318,7 +1352,10 @@ async function renderLibrary(error?: string): Promise<void> {
       progress.append(progressLabel, progressTrack);
       const imported = document.createElement('p');
       imported.className = 'book-note';
-      imported.textContent = `Imported ${formatImportDate(item.importedAt)}`;
+      const savedReading = reading.get(item.id);
+      imported.textContent = `${
+        savedReading ? `Read ${formatReadingTime(savedReading.seconds)} · ` : ''
+      }Imported ${formatImportDate(item.importedAt)}`;
       info.append(bookTitle, author, meta, progress, imported);
 
       const actions = document.createElement('div');
@@ -1418,6 +1455,8 @@ async function openBook(
   jump?: { chapterIndex: number; pairId: string | null },
 ): Promise<void> {
   clearPositionTimer();
+  // Loading another book must not credit this book with the load time.
+  void endReadingSession();
   try {
     const [loaded, saved] = await Promise.all([
       loadBook(id),
@@ -1449,6 +1488,9 @@ async function openBook(
     restoring = Boolean(restorePair);
 
     renderReader({ eagerImages: Boolean(restorePair) });
+    // Count from the first painted chapter, not from the end of image decoding:
+    // a reader who leaves during restore still spent that moment reading.
+    beginReadingSession(loaded.id);
 
     let fallback = false;
     if (restorePair) {
@@ -1525,6 +1567,67 @@ function clearPositionTimer(): void {
   }
 }
 
+function touchReadingSession(): void {
+  if (!readingSession) return;
+  readingSession.lastAt = Math.max(readingSession.lastAt, Date.now());
+}
+
+function stopReadingCheckpoint(): void {
+  if (readingCheckpoint !== undefined) {
+    window.clearInterval(readingCheckpoint);
+    readingCheckpoint = undefined;
+  }
+}
+
+/**
+ * Starts counting when a book is actually on screen. Opening another book, or
+ * returning from the library, ends the previous session first.
+ */
+function beginReadingSession(bookId: string): void {
+  if (readingSession?.bookId === bookId) {
+    touchReadingSession();
+    return;
+  }
+  void endReadingSession();
+  const now = Date.now();
+  readingSession = { bookId, startedAt: now, lastAt: now, writtenSeconds: 0 };
+  stopReadingCheckpoint();
+  // A checkpoint keeps a long read from being lost to a crash; it writes only
+  // elapsed whole seconds, never the grace minute.
+  readingCheckpoint = window.setInterval(() => void commitReadingSession(false), 60_000);
+}
+
+/**
+ * Writes the session's credit. A checkpoint records elapsed seconds; the final
+ * commit replaces that partial credit with the rounded span plus the one grace
+ * minute and clears the session. `at` decides the local day the delta lands on.
+ */
+async function commitReadingSession(final: boolean): Promise<void> {
+  const session = readingSession;
+  if (!session) return;
+  const span = Math.max(0, session.lastAt - session.startedAt);
+  const targetSeconds = final
+    ? sessionReadingMinutes(session.startedAt, session.lastAt) * 60
+    : Math.floor(span / 1000);
+  const delta = targetSeconds - session.writtenSeconds;
+  if (final) {
+    readingSession = null;
+    stopReadingCheckpoint();
+  }
+  if (delta <= 0) return;
+  session.writtenSeconds = targetSeconds;
+  const at = session.lastAt + (final ? READING_GRACE_MS : 0);
+  try {
+    await addReadingTime(session.bookId, delta, at);
+  } catch (cause) {
+    console.warn('Could not save reading time.', cause);
+  }
+}
+
+function endReadingSession(): Promise<void> {
+  return commitReadingSession(true);
+}
+
 async function nextPaint(): Promise<void> {
   await new Promise<number>(requestAnimationFrame);
   await new Promise<number>(requestAnimationFrame);
@@ -1569,6 +1672,7 @@ function topPairId(): string | null {
 
 function handleScroll(): void {
   if (!book || !chapter || restoring || scrollFrame !== undefined) return;
+  touchReadingSession();
   scrollFrame = window.requestAnimationFrame(() => {
     scrollFrame = undefined;
     if (!book || !chapter || restoring) return;
@@ -3003,13 +3107,26 @@ async function boot(): Promise<void> {
 
   app.addEventListener('scroll', handleScroll, { passive: true });
   sheetGestureGuard();
+  // Scrolling is the reading signal; a tap or key press also means the reader
+  // is still there, so the grace minute starts after the last of them.
+  document.addEventListener('pointerdown', touchReadingSession, {
+    passive: true,
+    capture: true,
+  });
+  document.addEventListener('keydown', touchReadingSession);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {
+      void endReadingSession();
       void flushPosition();
       void flushSettings();
+    } else if (book) {
+      // Returning from another app is a new session; the hidden one already
+      // took its grace minute, so the gap is never counted as reading.
+      beginReadingSession(book.id);
     }
   });
   window.addEventListener('pagehide', () => {
+    void endReadingSession();
     void flushPosition();
     void flushSettings();
   });
