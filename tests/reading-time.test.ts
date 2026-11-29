@@ -11,15 +11,23 @@ describe('reading time', () => {
     expect(localDateKey(new Date(2026, 10, 29, 0, 0).getTime())).toBe('2026-11-29');
   });
 
-  it('credits the rounded-up span plus one grace minute', () => {
+  it('keeps an interactive end to the span and adds grace to an idle end', () => {
     const start = 1_000_000;
-    expect(sessionReadingMinutes(start, start)).toBe(1);
-    expect(sessionReadingMinutes(start, start + 1_000)).toBe(2);
-    expect(sessionReadingMinutes(start, start + 60_000)).toBe(2);
-    expect(sessionReadingMinutes(start, start + 61_000)).toBe(3);
-    expect(sessionReadingMinutes(start, start + 200_000)).toBe(5);
+    expect(sessionReadingMinutes(start, start, true)).toBe(0);
+    expect(sessionReadingMinutes(start, start, false)).toBe(1);
+    expect(sessionReadingMinutes(start, start + 1, true)).toBe(1);
+    expect(sessionReadingMinutes(start, start + 1, false)).toBe(2);
+    expect(sessionReadingMinutes(start, start + 1_000, true)).toBe(1);
+    expect(sessionReadingMinutes(start, start + 1_000, false)).toBe(2);
+    expect(sessionReadingMinutes(start, start + 60_000, true)).toBe(1);
+    expect(sessionReadingMinutes(start, start + 60_000, false)).toBe(2);
+    expect(sessionReadingMinutes(start, start + 61_000, true)).toBe(2);
+    expect(sessionReadingMinutes(start, start + 61_000, false)).toBe(3);
+    expect(sessionReadingMinutes(start, start + 200_000, true)).toBe(4);
+    expect(sessionReadingMinutes(start, start + 200_000, false)).toBe(5);
     // A clock that jumps backwards cannot produce a negative session.
-    expect(sessionReadingMinutes(start, start - 5_000)).toBe(1);
+    expect(sessionReadingMinutes(start, start - 5_000, true)).toBe(0);
+    expect(sessionReadingMinutes(start, start - 5_000, false)).toBe(1);
   });
 
   it('formats stored seconds upward', () => {

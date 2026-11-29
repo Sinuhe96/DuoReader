@@ -1200,7 +1200,8 @@ function openWords(): void {
 
 async function renderLibrary(error?: string): Promise<void> {
   clearPositionTimer();
-  await endReadingSession();
+  // Reaching the library is a control action, so the span is exact.
+  await endReadingSession('interactive');
   revokeImageUrls();
   book = null;
   chapter = null;
@@ -1455,8 +1456,8 @@ async function openBook(
   jump?: { chapterIndex: number; pairId: string | null },
 ): Promise<void> {
   clearPositionTimer();
-  // Loading another book must not credit this book with the load time.
-  void endReadingSession();
+  // Opening another book is a control action: exact span, no grace minute.
+  void endReadingSession('interactive');
   try {
     const [loaded, saved] = await Promise.all([
       loadBook(id),
@@ -1569,6 +1570,8 @@ function clearPositionTimer(): void {
 
 function touchReadingSession(): void {
   if (!readingSession) return;
+  // Every interaction is a reading record, including a control tap: the time
+  // span to the last of them is the session's measured reading time.
   readingSession.lastAt = Math.max(readingSession.lastAt, Date.now());
 }
 
@@ -1588,26 +1591,36 @@ function beginReadingSession(bookId: string): void {
     touchReadingSession();
     return;
   }
-  void endReadingSession();
+  // A stale session here means the hidden event was missed; credit it without
+  // pretending an interaction caused the boundary.
+  void endReadingSession('idle');
   const now = Date.now();
   readingSession = { bookId, startedAt: now, lastAt: now, writtenSeconds: 0 };
   stopReadingCheckpoint();
   // A checkpoint keeps a long read from being lost to a crash; it writes only
   // elapsed whole seconds, never the grace minute.
-  readingCheckpoint = window.setInterval(() => void commitReadingSession(false), 60_000);
+  readingCheckpoint = window.setInterval(
+    () => void commitReadingSession('checkpoint'),
+    60_000,
+  );
 }
 
 /**
- * Writes the session's credit. A checkpoint records elapsed seconds; the final
- * commit replaces that partial credit with the rounded span plus the one grace
- * minute and clears the session. `at` decides the local day the delta lands on.
+ * Writes the session's credit. A checkpoint records elapsed seconds; a final
+ * commit replaces that partial credit with the rounded span and clears the
+ * session. `interactive` means a tap or key ended it (the span is exact);
+ * `idle` means the app went away (the reader gets the grace minute). `at`
+ * decides the local day the delta lands on.
  */
-async function commitReadingSession(final: boolean): Promise<void> {
+async function commitReadingSession(
+  reason: 'checkpoint' | 'interactive' | 'idle',
+): Promise<void> {
   const session = readingSession;
   if (!session) return;
+  const final = reason !== 'checkpoint';
   const span = Math.max(0, session.lastAt - session.startedAt);
   const targetSeconds = final
-    ? sessionReadingMinutes(session.startedAt, session.lastAt) * 60
+    ? sessionReadingMinutes(session.startedAt, session.lastAt, reason === 'interactive') * 60
     : Math.floor(span / 1000);
   const delta = targetSeconds - session.writtenSeconds;
   if (final) {
@@ -1616,7 +1629,7 @@ async function commitReadingSession(final: boolean): Promise<void> {
   }
   if (delta <= 0) return;
   session.writtenSeconds = targetSeconds;
-  const at = session.lastAt + (final ? READING_GRACE_MS : 0);
+  const at = session.lastAt + (reason === 'idle' ? READING_GRACE_MS : 0);
   try {
     await addReadingTime(session.bookId, delta, at);
   } catch (cause) {
@@ -1624,8 +1637,8 @@ async function commitReadingSession(final: boolean): Promise<void> {
   }
 }
 
-function endReadingSession(): Promise<void> {
-  return commitReadingSession(true);
+function endReadingSession(reason: 'interactive' | 'idle'): Promise<void> {
+  return commitReadingSession(reason);
 }
 
 async function nextPaint(): Promise<void> {
@@ -3107,8 +3120,8 @@ async function boot(): Promise<void> {
 
   app.addEventListener('scroll', handleScroll, { passive: true });
   sheetGestureGuard();
-  // Scrolling is the reading signal; a tap or key press also means the reader
-  // is still there, so the grace minute starts after the last of them.
+  // Scrolling, a tap, and a key press all record reading activity; a session
+  // counts the span to the last of them.
   document.addEventListener('pointerdown', touchReadingSession, {
     passive: true,
     capture: true,
@@ -3116,7 +3129,7 @@ async function boot(): Promise<void> {
   document.addEventListener('keydown', touchReadingSession);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {
-      void endReadingSession();
+      void endReadingSession('idle');
       void flushPosition();
       void flushSettings();
     } else if (book) {
@@ -3126,7 +3139,7 @@ async function boot(): Promise<void> {
     }
   });
   window.addEventListener('pagehide', () => {
-    void endReadingSession();
+    void endReadingSession('idle');
     void flushPosition();
     void flushSettings();
   });

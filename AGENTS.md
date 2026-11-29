@@ -351,19 +351,26 @@ the gate. CI checks out full history because the build number is the commit coun
 
 ## 7. Current state (2026-11-27)
 
-- Version 0.20.0; display modes, inline runs, the three language modes,
+- Version 0.20.1; display modes, inline runs, the three language modes,
   language order, pinyin, reading time, and the L0–L2 Words screen and word card
   are in the app code; latest pushes may be ahead of the deployed build shown in
   the Library tag.
+- 0.20.1 splits the grace minute by how a session ends. Every scroll, pointer
+  press, and key press is reading activity, so a `Library` tap ends the session
+  at the exact measured span with no extra minute; only an idle end (app
+  hidden, screen off, page dismissal) adds one minute to the last recorded
+  interaction. E2E covers both: a 1.2 s visit ended by `Library` shows
+  `Today · 1 min`, and a 1.2 s span ended by `pagehide` stores 120 s.
 - 0.20.0 adds reading-time tracking. A session starts when a chapter is painted
   and ends on Library, another book, a hidden app, or page dismissal; the credit
-  is the span to the last scroll/tap/key in whole seconds, rounded up to whole
-  minutes plus one grace minute. A one-minute checkpoint limits crash loss. The
-  Library card shows `Read N min` and the shelf shows `Today · N min`. DB v7
-  adds `reading` (per book, kept by re-import, deleted with the book) and
-  `readingDays` (local date, kept after deletion). Pure rules live in
-  `src/reader/reading-time.ts`; `reading-time.spec.ts` covers accumulation,
-  reload, and deletion in Chromium and WebKit.
+  is the span to the last interaction, rounded up to whole minutes plus one
+  grace minute for an idle end. A one-minute checkpoint limits crash loss. The
+  Library card shows `Read N min` and the shelf shows
+  `Today · N min`. DB v7 adds `reading` (per book, kept by re-import, deleted
+  with the book) and `readingDays` (local date, kept after deletion). Pure rules
+  live in `src/reader/reading-time.ts`; `reading-time.spec.ts` covers
+  accumulation, reload, deletion, and the idle-leave case in Chromium and
+  WebKit.
 - 0.19.1 lets a Vietnamese word span syllables. `Intl.Segmenter` returns
   syllables, so in Vietnamese the Word panel lists the adjacent words as chips
   (`‹ Tôi`, `nghi ›`); one tap extends the captured range and `Reset` returns

@@ -612,21 +612,31 @@ and how long did I read today across all books. It is deliberately approximate;
 the goal is a believable log, not a stopwatch.
 
 **Session model.** A session starts when a chapter is first painted for a book.
-Activity is the app pane scrolling, a pointer press, or a key press — the
-actions a reader makes while continuing to read. The session credit is the span
-from the start to the last activity, measured in whole seconds, rounded up to
-whole minutes, plus one grace minute: the reader may finish the page without
-touching the screen. Opening a book and leaving again immediately therefore
-credits one minute, not two. If the last scroll was three minutes ago and the
-reader leaves now, nothing after that scroll is counted.
+Every interaction is a reading record: the app pane scrolling, a pointer press,
+or a key press, including a control tap. The credit is the span from the start
+to the last interaction, rounded up to whole minutes. How the session *ends*
+decides the grace minute:
+
+- **Interactive end** — the reader taps `Library`, opens another book, or
+  otherwise leaves through a control. The tap is the last interaction, so the
+  span is exact and no extra minute is added.
+- **Idle end** — the app is hidden, the screen turns off, or the page is
+  dismissed. The reader may have finished the page without touching the screen,
+  so one minute is added to the last recorded interaction. An open book left
+  untouched until an idle end therefore credits one minute, not the idle span.
+
+An untouched book has no interaction after it opened, so its span is zero: an
+idle end credits exactly the one grace minute, while an interactive end credits
+zero. Any positive span rounds up to at least one minute.
 
 **Commit points.** A session ends when the reader goes to the Library, opens
 another book, hides the app, or the page is dismissed. A one-minute checkpoint
 writes only elapsed whole seconds, so a crash or a killed tab loses at most the
 last minute; the final commit replaces that partial credit with the rounded
 total. Hiding the app ends the session, so time spent in another app is never
-counted; returning starts a new session, whose grace minute is the cost of the
-app switch. A session that crosses midnight lands in the day it is committed.
+counted; returning starts a new session, which takes its own grace minute only
+if it ends idle too. A session that crosses midnight lands in the day it is
+committed.
 
 **Storage.** DB v7 adds `reading` (`bookId` → seconds) and `readingDays`
 (`YYYY-MM-DD` local → seconds). Both are written in one transaction by

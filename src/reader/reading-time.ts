@@ -18,10 +18,20 @@ export function localDateKey(timestamp: number): string {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
-/** Minutes a session is worth: rounded-up span plus the grace minute. */
-export function sessionReadingMinutes(startedAt: number, lastInteractionAt: number): number {
-  const elapsedSeconds = Math.floor(Math.max(0, lastInteractionAt - startedAt) / 1000);
-  return 1 + Math.ceil(elapsedSeconds / 60);
+/**
+ * Minutes a session is worth. The span is rounded up to whole minutes. A
+ * session ended by an interaction (leaving the reader, opening another book)
+ * keeps exactly that span; one ended by the app going away (screen off,
+ * hidden, page dismissed) adds the grace minute, because the reader may have
+ * read on without touching the screen.
+ */
+export function sessionReadingMinutes(
+  startedAt: number,
+  lastInteractionAt: number,
+  endedByInteraction: boolean,
+): number {
+  const elapsed = Math.max(0, lastInteractionAt - startedAt);
+  return Math.ceil(elapsed / 60_000) + (endedByInteraction ? 0 : 1);
 }
 
 /** Whole minutes for a stored second count; the display never rounds down. */
