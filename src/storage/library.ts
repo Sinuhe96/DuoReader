@@ -49,7 +49,7 @@ interface StoredGlossary {
   entries: BookGloss[];
 }
 
-interface DuoReaderDB extends DBSchema {
+interface LinguetDB extends DBSchema {
   books: { key: string; value: LibraryBook };
   content: { key: string; value: StoredContent };
   images: {
@@ -84,7 +84,7 @@ interface DuoReaderDB extends DBSchema {
   glossaries: { key: string; value: StoredGlossary };
 }
 
-let dbPromise: Promise<IDBPDatabase<DuoReaderDB>> | undefined;
+let dbPromise: Promise<IDBPDatabase<LinguetDB>> | undefined;
 let persistenceRequest: Promise<boolean> | undefined;
 
 /**
@@ -108,8 +108,8 @@ export function ensurePersistent(): Promise<boolean> {
   return persistenceRequest;
 }
 
-function database(): Promise<IDBPDatabase<DuoReaderDB>> {
-  dbPromise ??= openDB<DuoReaderDB>(DB_NAME, DB_VERSION, {
+function database(): Promise<IDBPDatabase<LinguetDB>> {
+  dbPromise ??= openDB<LinguetDB>(DB_NAME, DB_VERSION, {
     async upgrade(db, oldVersion, _newVersion, tx) {
       if (oldVersion < 1) {
         db.createObjectStore('books', { keyPath: 'id' });

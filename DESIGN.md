@@ -1,4 +1,4 @@
-# DuoReader — design brief
+# Linguet — design brief
 
 **Status:** M3 verified on device: finished one whole book in airplane mode, after the persistence request, import error handling, source-only fallback, lazy images, and parser/position/storage tests. Reader font picker shipped in 0.4.0 from an editable catalog in `src/reader/fonts.json`. System theme shipped in 0.5.0 and is now the default; verified on device on 2026-11-14: flipping the system appearance repaints the app, and stored Light/Sepia/Dark choices ignore the flip. Version 0.12.0: pinyin as an optional source-side line (§18). 0.12.1 keeps a long library title inside its card and bounds the card buttons; 0.12.2–0.12.4: the sheet owns the gesture (§20) — the viewport never scrolls and `#app` is the only scroller. 0.12.5 removes every live backdrop filter under a sheet after an iOS select picker took about a second to finish appearing; 0.12.6 replaces the sheet's six native select pickers with `aria-pressed` choice rows, because the platform picker stayed slow and could open and close on the first tap. Page mode postponed: scroll mode reads well. Sentence and paragraph display modes shipped in 0.6.0 (§18): a `Display` row in the `Aa` sheet, paragraphs stacked on phones and side by side once the reading column reaches 40rem; inline runs (italics, bold, line breaks) followed in 0.7.0; hide-translation and language order followed in 0.8.0, and the `Languages` row gained `Translation only` in 0.9.0; 0.9.1 splits wrapped paragraph containers into separate blocks (found with the Vietnamese sample), verified on device on 2026-11-16: after re-importing the ZIP the front matter shows the title, author, genre, star, and site lines as separate paragraphs. 0.10.0 splits text-only content at HTML block elements, so a plain untranslated EPUB renders paragraph by paragraph instead of one fused block per container, and its `i`/`b`/`br` markup and inline images survive (verified against plain German and Vietnamese EPUBs). 0.10.1 merges a chapter half that the NCX omits into the chapter it continues, instead of numbering it out of place. 0.11.0 moves the chapter list from the top-bar select into a sheet, so the reading screen names no chapter and a chapter's own heading is never repeated next to it; §19 states the storage contract (settings global, positions resolved by pair id) and `tests/e2e/state-contract.spec.ts` pins it; 0.11.1 retries the settings read and drops a rejected database open, so a transient IndexedDB failure no longer paints defaults over a stored record. Next: the learning layer, planned in `LEARNING.md` (see §17). 0.15.0 starts it
 with L0: a sentence sheet, highlights and notes stored as annotations in DB v3,
@@ -9,7 +9,7 @@ Repo map, commands, invariants, and agent instructions: **`AGENTS.md`**. BePub a
 
 ## 1. Summary
 
-DuoReader is a personal, offline-first reader for BePub bilingual exports. It imports the BePub ZIP, reads `reader-master.epub`, and displays the book as source/translation sentence pairs: source leading, translation smaller and dimmed underneath. It runs as an installable PWA on iPad and iPhone, stores books and reading positions on-device, and works in airplane mode after the first load.
+Linguet is a personal, offline-first reader for BePub bilingual exports. It imports the BePub ZIP, reads `reader-master.epub`, and displays the book as source/translation sentence pairs: source leading, translation smaller and dimmed underneath. It runs as an installable PWA on iPad, iPhone, and Android, stores books and reading positions on-device, and works in airplane mode after the first load.
 
 Success is concrete: **finish one whole book on the iPad, offline, without losing the reading position.**
 
@@ -29,7 +29,7 @@ Success is concrete: **finish one whole book on the iPad, offline, without losin
 - Original-only (source-only) and target-first reading toggles; §18 tracks
   them next to the shipped sentence and paragraph modes.
 - Translation generation or editing; input is already translated.
-- Repairing or rewriting imported book content inside DuoReader; import warnings expose issues, but fixes belong upstream in BePub.
+- Repairing or rewriting imported book content inside Linguet; import warnings expose issues, but fixes belong upstream in BePub.
 - Automatic or in-reader cross-edition annotation migration; deferred to a separate, rare-use tool.
 - Search, sync, accounts, and in-app spaced repetition.
 - Dictionary lookup, TTS, highlights, notes, and vocabulary export: planned as a separate learning layer in `LEARNING.md`, not part of the reading loop.

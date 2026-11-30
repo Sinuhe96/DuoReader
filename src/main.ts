@@ -1221,7 +1221,7 @@ async function renderLibrary(error?: string): Promise<void> {
   const header = document.createElement('header');
   header.className = 'library-header';
   const title = document.createElement('h1');
-  title.textContent = 'DuoReader';
+  title.textContent = 'Linguet';
   const subtitle = document.createElement('p');
   subtitle.className = 'lede';
   subtitle.textContent = 'Your offline bilingual library.';
@@ -1233,7 +1233,7 @@ async function renderLibrary(error?: string): Promise<void> {
   buildTag.dataset.commit = BUILD_INFO.commit;
   buildTag.dataset.dirty = String(BUILD_INFO.dirty);
   buildTag.title = [
-    `DuoReader ${BUILD_INFO.version}`,
+    `Linguet ${BUILD_INFO.version}`,
     `build ${BUILD_INFO.build}${BUILD_INFO.dirty ? ' (uncommitted changes)' : ''}`,
     `commit ${BUILD_INFO.commit}`,
   ].join(' · ');
@@ -1419,7 +1419,7 @@ function renderImporting(fileName: string): void {
   screen.setAttribute('aria-busy', 'true');
 
   const title = document.createElement('h1');
-  title.textContent = 'DuoReader';
+  title.textContent = 'Linguet';
   const status = document.createElement('p');
   status.className = 'lede';
   status.textContent = `Importing ${fileName}…`;
@@ -3156,7 +3156,7 @@ function showUpdateToast(applyUpdate: () => Promise<void>): void {
   toast.setAttribute('aria-live', 'polite');
 
   const message = document.createElement('p');
-  message.textContent = 'A new version of DuoReader is ready.';
+  message.textContent = 'A new version of Linguet is ready.';
 
   const reload = document.createElement('button');
   reload.type = 'button';

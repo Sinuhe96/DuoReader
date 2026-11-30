@@ -1,4 +1,4 @@
-# DuoReader — learning layer
+# Linguet — learning layer
 
 Companion to `DESIGN.md`. `DESIGN.md` stays the reader brief; this file owns the
 learning features: capture, lookup, pronunciation, review, and later AI support.

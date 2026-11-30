@@ -18,7 +18,7 @@ test('cold start restores the reading position and settings', async ({ page }, t
   });
 
   await page.goto('./');
-  await expect(page.getByRole('heading', { name: 'DuoReader' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Linguet' })).toBeVisible();
   await expect(page.getByText('No books yet. Add a BePub ZIP to start reading.')).toBeVisible();
 
   const manifest = JSON.parse(

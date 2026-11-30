@@ -1,4 +1,4 @@
-# AGENTS.md — DuoReader index
+# AGENTS.md — Linguet index
 
 Start here. This file is the master index for AI agents and for anyone returning
 to the repo: where things live, how to run them, what must not break, and which
@@ -328,6 +328,16 @@ the gate. CI checks out full history because the build number is the commit coun
   with exit code 1"; that is the kill, not a bug.
 - **Deployed app:** <https://sinuhe96.github.io/DuoReader/>; identity is shown on
   the Library screen as `v0.9.1 · build N · <commit>`, with `+` for a dirty tree.
+- **The product is Linguet; the deployment path stays `/DuoReader/`.** The
+  manifest `id`, `start_url`, and `scope` are all `/DuoReader/` and must not
+  change: an installed WebAPK's identity is origin + `id` (falling back to
+  `start_url`), so a new id would orphan the existing install instead of
+  updating it. Storage names (`duoreader` DB, `duoreader.theme`) are identity
+  too — renaming them loses every book and setting. Only the display strings
+  (`name`, `short_name`, `apple-mobile-web-app-title`, `<title>`, the Library
+  `h1`) carry the new name. iOS captures the home-screen icon and title when a
+  shortcut is added and never refreshes them, so a rename there needs a
+  remove-and-re-add; Android refreshes the WebAPK from the manifest.
 
 ## 6. Working agreement for agents
 
@@ -349,12 +359,23 @@ the gate. CI checks out full history because the build number is the commit coun
 8. Never add tests that only assert wiring, echoes, or source text. Test
    contracts: normalization, migration, position, parsing, export.
 
-## 7. Current state (2026-11-27)
+## 7. Current state (2026-12-01)
 
-- Version 0.20.1; display modes, inline runs, the three language modes,
+- Version 0.21.0; display modes, inline runs, the three language modes,
   language order, pinyin, reading time, and the L0–L2 Words screen and word card
   are in the app code; latest pushes may be ahead of the deployed build shown in
   the Library tag.
+- 0.21.0 renames the product to **Linguet** with the description
+  "Your offline-first bilingual reading companion" and replaces every PWA icon
+  with the generated set: `public/icons/icon-<size>.png` (72–512, `any`),
+  `public/icons/maskable-icon-<size>.png` (192/384/512), four
+  `public/apple-touch-icons/*.png`, and `public/favicon/{favicon-16,32,48.png,favicon.ico}`.
+  The manifest keeps `id`/`start_url`/`scope` at `/DuoReader/` and `orientation: any`
+  (the app has a landscape two-column layout), and keeps the app's own
+  `#faf8f4` chrome colours rather than the generator's `#d9e8ed`/`#ffffff`.
+  Dark icon variants are not copied: a manifest cannot select an icon by
+  colour scheme, so they would ship unused. No splash images were provided, so
+  iOS still uses its own launch screen.
 - 0.20.1 splits the grace minute by how a session ends. Every scroll, pointer
   press, and key press is reading activity, so a `Library` tap ends the session
   at the exact measured span with no extra minute; only an idle end (app
