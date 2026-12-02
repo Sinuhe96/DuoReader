@@ -40,8 +40,9 @@ compact. Add new documents to the table above.
 | `src/storage/library.ts` | IndexedDB (idb) v7: books, content, images, positions, reading totals (by book), reading days (by local date), settings, annotations (by book, pair, chapter), vocabulary (by book, pair, term, status, languages), glossaries (by book); `ensurePersistent` |
 | `src/styles.css` | Theme variables, reader typography, library, sheet/dialog styles |
 | `vite.config.ts` | Base `/DuoReader/`, git-derived build identity, `build-manifest.json` plugin, PWA/precache |
-| `tools/bepub/build.ts` | Story collection front-end: `book.json` + story JSON → neutral emitter; deterministic BePub ZIP |
+| `tools/bepub/build.ts` | Story collection front-end: `book.json` + story JSON (configurable language fields, multiple images) → neutral emitter; deterministic BePub ZIP |
 | `tools/bepub/emit.ts` | Neutral BePub emitter: chapters/blocks → OPF, NCX, XHTML, `reader-master.epub`, `manifest.json`; shared by stories and the aligner |
+| `tools/bepub/epub-images.ts` | `npm run epub-images -- <epub> <chapter> <dir>`: copies the images one spine document references, in order, and prints the `images[]` entries |
 | `tools/align/` | Two-edition aligner: EPUB and PDF-OCR adapters, sentence DP, review HTML, aligned-book emitter; `npm run align -- out/align/<case>/case.json` |
 | `stories/<collection>/` | Authored collections: `book.json`, verbatim model story JSON, images; built into `out/books/*.zip` (gitignored) |
 | `tests/*.test.ts` | Vitest: parse (offsets, inline runs, pinyin), paragraph derivation, position, reading time, settings, storage, build info, BePub builder |
@@ -543,6 +544,11 @@ the gate. CI checks out full history because the build number is the commit coun
   above every sentence, the chapter sheet, and the two-column glossary all
   render. Not device-verified. The prompt fields the builder relies on
   (`p`, sentence pinyin) are documented in `stories/README.md`.
+- `stories/little-red-hen/` is the first non-Chinese collection: 54 fr/en
+  pairs with IPA, 11 paragraphs, 8 illustrations extracted from
+  `test_data/Fable Stories.epub` with `npm run epub-images`. `book.json` maps
+  `title_fr`/`fr`/`ipa`; the builder's default field names keep the Sima Guang
+  output unchanged.
 - The top bar offers `Chapters`, `Aa`, `Library`; the chapter list is a sheet
   (`chapters.spec.ts`), so the reading screen names no chapter and an in-text
   heading never appears twice. Shipped in 0.11.0.

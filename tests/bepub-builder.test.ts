@@ -75,7 +75,7 @@ describe('sima-guang collection', () => {
 
     expect(image.type).toBe('image');
     if (image.type === 'image') {
-      expect(image.alt).toBe(meta.stories[0].alt);
+      expect(image.alt).toBe(meta.stories[0].images[0].alt);
       expect(book.images[image.imageId]?.blob.size).toBeGreaterThan(0);
     }
     expect(paragraphs.map((block) => block.type)).toEqual(['pairs', 'pairs', 'pairs']);
@@ -193,7 +193,11 @@ describe('collection rules', () => {
         source_lang: 'de',
         target_lang: 'en',
         stories: [
-          { file: 'a.json', label: 'Teil A', image: 'images/a.png', alt: 'A', image_after_paragraph: 1 },
+          {
+            file: 'a.json',
+            label: 'Teil A',
+            images: [{ file: 'images/a.png', alt: 'A', after_paragraph: 1 }],
+          },
           { file: 'b.json', paragraphs: [1] },
         ],
       }),
@@ -221,5 +225,63 @@ describe('collection rules', () => {
 
     const glossary = book.chapters[2].blocks.filter((block) => block.type === 'pairs');
     expect(glossary.map(textOfBlock)).toEqual(['词汇', 'Erster Teil', 'Zeile']);
+  });
+});
+
+describe('little-red-hen collection', () => {
+  const directory = join(process.cwd(), 'stories', 'little-red-hen');
+
+  it('reads French/IPA fields and anchors eight illustrations', async () => {
+    const meta = JSON.parse(await readFile(join(directory, 'book.json'), 'utf8'));
+    const story = JSON.parse(await readFile(join(directory, meta.stories[0].file), 'utf8'));
+    const book = parseBePubZip(
+      (await buildCollection(directory)).archive,
+      'little-red-hen.zip',
+    );
+
+    expect(book.title).toBe(meta.title);
+    expect(book.sourceLang).toBe('fr');
+    expect(book.targetLang).toBe('en');
+    expect(book.chapters.map((chapter) => chapter.label)).toEqual([
+      meta.stories[0].label,
+      'Vocabulaire · Vocabulary',
+    ]);
+    expect(book.stats.images).toBe(8);
+    expect(book.stats.imageBlocks).toBe(8);
+    expect(book.warnings).toEqual([]);
+
+    const blocks = book.chapters[0].blocks;
+    const title = blocks[0];
+    expect(title.type).toBe('pairs');
+    if (title.type !== 'pairs') return;
+    expect(title.pairs[0].source).toBe(story.title_fr);
+    expect(title.pairs[0].target).toBe(story.title_en);
+    expect(title.pairs[0].pinyin).toBeUndefined();
+
+    const imageBlocks = blocks.filter((block) => block.type === 'image');
+    expect(imageBlocks.map((block) => (block.type === 'image' ? block.alt : ''))).toEqual(
+      meta.stories[0].images.map((image: { alt: string }) => image.alt),
+    );
+    expect(
+      blocks.map((block, index) => (block.type === 'image' ? index : -1)).filter((index) => index >= 0),
+    ).toEqual([2, 4, 6, 9, 12, 14, 17, 19]);
+    expect(blocks.filter((block) => block.type === 'pairs').length).toBe(1 + 11);
+
+    const paragraphs = blocks.filter((block) => block.type === 'pairs').slice(1);
+    const expected: string[] = [];
+    let cursor = 0;
+    for (const length of meta.stories[0].paragraphs as number[]) {
+      expected.push(
+        story.sentences
+          .slice(cursor, cursor + length)
+          .map((sentence: { fr: string }) => sentence.fr)
+          .join(' '),
+      );
+      cursor += length;
+    }
+    expect(paragraphs.map(textOfBlock)).toEqual(expected);
+    expect(allPairs(book).filter((pair) => pair.pinyin).length).toBe(
+      story.sentences.length,
+    );
   });
 });

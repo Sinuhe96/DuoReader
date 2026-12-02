@@ -25,15 +25,23 @@ npm run book -- stories/sima-guang
 | `author` | OPF `dc:creator` and the NCX `docAuthor` |
 | `source_lang` | BCP-47 tag on `reader-src`; also decides spacing (below) |
 | `target_lang` | BCP-47 tag on `reader-tgt` |
+| `source_field` | Story JSON property holding the source sentence; default `zh` |
+| `target_field` | Story JSON property holding the target sentence; default `en` |
+| `pinyin_field` | Story JSON property holding the pronunciation; default `pinyin` |
+| `title_source_field` | Story JSON property holding the source title; default `title_zh` |
+| `title_target_field` | Story JSON property holding the target title; default `title_en` |
+| `glossary_label` | Glossary chapter label; default `词汇 · Vocabulary` |
+| `glossary_title` / `glossary_target` | Glossary heading pair; default `词汇` / `Vocabulary` |
 | `created_at` | Optional; pinned timestamp in `manifest.json`. Keep it fixed so rebuilds stay byte-identical |
 | `stories[]` | One chapter per story, in reading order |
 | `stories[].file` | Story JSON, relative to the collection |
-| `stories[].label` | Chapter label in the chapter sheet; defaults to `title_zh`; prefixed `1 · ` when the collection has several |
-| `stories[].pinyin` | Pinyin of the title pair (the model does not emit one) |
+| `stories[].label` | Chapter label in the chapter sheet; defaults to the source title field; prefixed `1 · ` when the collection has several |
+| `stories[].pinyin` | Pinyin/IPA of the title pair (the model does not emit one) |
 | `stories[].paragraphs` | Paragraph lengths in sentences, used when the story has no `p` |
-| `stories[].image` | Illustration, relative to the collection |
-| `stories[].alt` | `alt` text for that image |
-| `stories[].image_after_paragraph` | `0` puts the picture before the first paragraph; `n` puts it after paragraph `n` |
+| `stories[].images[]` | Illustrations in reading order; each anchors to a paragraph boundary |
+| `stories[].images[].file` | Image, relative to the collection |
+| `stories[].images[].alt` | `alt` text; defaults to empty |
+| `stories[].images[].after_paragraph` | `0` puts the picture before the first paragraph; `n` puts it after paragraph `n`; defaults to `0` |
 
 ## Story JSON (model output)
 
@@ -44,6 +52,12 @@ npm run book -- stories/sima-guang
   "key_vocabulary": [{ "zh": "…", "pinyin": "…", "en": "…" }]
 }
 ```
+
+The field names are not fixed: `stories/little-red-hen/` keeps the model's
+French output verbatim (`title_fr`, `fr`, `ipa`) and maps it in `book.json`
+with `title_source_field: "title_fr"`, `source_field: "fr"`, and
+`pinyin_field: "ipa"`. A missing pronunciation field is fine; the reader then
+shows no line above the source.
 
 Require from the model, on top of the base prompt (`test_data/Sima Guang.json`
 kept the first version):
@@ -92,11 +106,33 @@ Mapping details worth knowing:
   `blockParagraph` turns back into the exact source paragraph.
 - `data-pinyin` rides on `reader-src`; the glossary chapter does the same for
   every vocabulary entry.
-- The illustration is its own container (`<div class="illustration"><img …>`)
+- Each illustration is its own container (`<div class="illustration"><img …>`)
   between paragraph containers; an `<img>` inside a pair container would land
   after that container's pairs.
+- With several images the names are `<story>-<n>-<basename>` and the OPF ids
+  `img<story>_<n>`; a single image keeps `<story>-<basename>` so an unchanged
+  one-image collection rebuilds to the same `book.id`.
 - Block ids (`bid`) are contiguous from 0 across the book; pair ids are
   `<bid>:<start>:<end>` and unique.
+
+## Illustrations from a full EPUB
+
+When the story text is an adapted model output but the pictures live in a
+publisher EPUB, copy the chapter's images first:
+
+```bash
+npm run epub-images -- "test_data/Fable Stories.epub" 0000_The_Little_Red_Hen_ stories/little-red-hen/images
+```
+
+The chapter argument matches a spine document's href (case-insensitive
+substring); the command writes the referenced images with their basenames and
+prints the `images[]` entries. Paragraph grouping and each
+`after_paragraph` anchor stay editorial: the adapted text is not the EPUB's
+text, so image placement cannot be derived from it.
+
+`stories/little-red-hen/` is the worked example: 8 illustrations extracted
+from *Fable Stories*, 11 paragraphs of 54 French/English sentence pairs, IPA
+above the French, and an 11-entry `Vocabulaire · Vocabulary` chapter.
 
 ## Editions
 
@@ -114,6 +150,6 @@ npm test                               # builder contract in tests/bepub-builder
 ```
 
 Import the ZIP on a device (or in Chromium through `npm run test:e2e`'s
-server); check the chapter sheet lists every story plus the glossary, the
-illustration is where `image_after_paragraph` says, and pinyin appears above
-the Chinese with `Pinyin: Above source`.
+server); check the chapter sheet lists every story plus the glossary, each
+illustration is where its `images[].after_paragraph` says, and pinyin appears
+above the source with `Pinyin: Above source`.

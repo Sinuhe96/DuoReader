@@ -1,0 +1,378 @@
+{
+"title_fr": "La petite poule rousse",
+"title_en": "The Little Red Hen",
+"level": "CEFR A1-A2",
+"sentences": [
+{
+"id": 1,
+"fr": "Voici l’histoire d’une petite poule rousse.",
+"ipa": "vwasi listwaʁ dyn pətit pul ʁus",
+"en": "Here is the story of a little red hen."
+},
+{
+"id": 2,
+"fr": "La petite poule rousse habite dans une ferme.",
+"ipa": "la pətit pul ʁus abit dɑ̃z yn fɛʁm",
+"en": "The little red hen lives on a farm."
+},
+{
+"id": 3,
+"fr": "Elle travaille dur toute la journée.",
+"ipa": "ɛl tʁavaj dyʁ tut la ʒuʁne",
+"en": "She works hard all day long."
+},
+{
+"id": 4,
+"fr": "Elle picore le sol et elle cherche des vers.",
+"ipa": "ɛl pikɔʁ lə sɔl e ɛl ʃɛʁʃ de vɛʁ",
+"en": "She pecks the ground and she looks for worms."
+},
+{
+"id": 5,
+"fr": "Elle s’assoit dans un buisson, et parfois, elle pond un œuf.",
+"ipa": "ɛl saswa dɑ̃z œ̃ bɥisɔ̃ e paʁfwa ɛl pɔ̃ œ̃n œf",
+"en": "She sits in a bush, and sometimes, she lays an egg."
+},
+{
+"id": 6,
+"fr": "La petite poule rousse a trois amis : un chat, un chien et un cheval.",
+"ipa": "la pətit pul ʁus a tʁwaz ami œ̃ ʃa œ̃ ʃjɛ̃ e œ̃ ʃəval",
+"en": "The little red hen has three friends: a cat, a dog, and a horse."
+},
+{
+"id": 7,
+"fr": "Ces animaux ne travaillent pas du tout.",
+"ipa": "sez animo nə tʁavaj pa dy tu",
+"en": "These animals do not work at all."
+},
+{
+"id": 8,
+"fr": "Le chat aime dormir au soleil.",
+"ipa": "lə ʃa ɛm dɔʁmiʁ o sɔlɛj",
+"en": "The cat likes to sleep in the sun."
+},
+{
+"id": 9,
+"fr": "Le chien aime dormir à l’ombre.",
+"ipa": "lə ʃjɛ̃ ɛm dɔʁmiʁ a lɔ̃bʁ",
+"en": "The dog likes to sleep in the shade."
+},
+{
+"id": 10,
+"fr": "Et le cheval aime regarder la télévision toute la journée.",
+"ipa": "e lə ʃəval ɛm ʁəɡaʁde la televizjɔ̃ tut la ʒuʁne",
+"en": "And the horse likes to watch TV all day long."
+},
+{
+"id": 11,
+"fr": "Un jour, la petite poule rousse voit un buisson de framboises.",
+"ipa": "œ̃ ʒuʁ la pətit pul ʁus vwa œ̃ bɥisɔ̃ də fʁɑ̃bwaz",
+"en": "One day, the little red hen sees a raspberry bush."
+},
+{
+"id": 12,
+"fr": "« Des framboises ! » crie la poule.",
+"ipa": "de fʁɑ̃bwaz kʁi la pul",
+"en": "“Raspberries!” cries the hen."
+},
+{
+"id": 13,
+"fr": "« Miam, miam ! Nous pouvons faire un gâteau aux framboises ! »",
+"ipa": "mjam mjam nu puvɔ̃ fɛʁ œ̃ ɡato o fʁɑ̃bwaz",
+"en": "“Yum, yum! We can make a raspberry cake!”"
+},
+{
+"id": 14,
+"fr": "La petite poule rousse court pour parler à ses amis.",
+"ipa": "la pətit pul ʁus kuʁ puʁ paʁle a sez ami",
+"en": "The little red hen runs to talk to her friends."
+},
+{
+"id": 15,
+"fr": "« Les amis ! Il y a des framboises là-bas ! Nous pouvons faire un gâteau aux framboises ! »",
+"ipa": "lez ami il j a de fʁɑ̃bwaz laba nu puvɔ̃ fɛʁ œ̃ ɡato o fʁɑ̃bwaz",
+"en": "“Friends! There are raspberries over there! We can make a raspberry cake!”"
+},
+{
+"id": 16,
+"fr": "Le chien bave : « Oui ! »",
+"ipa": "lə ʃjɛ̃ bav wi",
+"en": "The dog drools: “Yes!”"
+},
+{
+"id": 17,
+"fr": "Le chat se lèche les babines : « Bien sûr ! »",
+"ipa": "lə ʃa sə lɛʃ le babin bjɛ̃ syʁ",
+"en": "The cat licks his lips: “Of course!”"
+},
+{
+"id": 18,
+"fr": "Le cheval bouge la queue : « Quelle bonne idée ! »",
+"ipa": "lə ʃəval buʒ la kø kɛl bɔn ide",
+"en": "The horse flicks his tail: “What a good idea!”"
+},
+{
+"id": 19,
+"fr": "« Alors, qui veut m’aider à cueillir les framboises ? » demande la petite poule rousse.",
+"ipa": "alɔʁ ki vø mede a kœjiʁ le fʁɑ̃bwaz dəmɑ̃d la pətit pul ʁus",
+"en": "“So, who wants to help me pick the raspberries?” asks the little red hen."
+},
+{
+"id": 20,
+"fr": "« Pas moi, dit le chien, je suis trop occupé. »",
+"ipa": "pa mwa di lə ʃjɛ̃ ʒə sɥi tʁo ɔkype",
+"en": "“Not me,” says the dog, “I’m too busy.”"
+},
+{
+"id": 21,
+"fr": "« Pas moi, dit le chat, je suis trop fatigué. »",
+"ipa": "pa mwa di lə ʃa ʒə sɥi tʁo fatiɡe",
+"en": "“Not me,” says the cat, “I’m too tired.”"
+},
+{
+"id": 22,
+"fr": "« Pas moi, dit le cheval, je regarde la télévision. »",
+"ipa": "pa mwa di lə ʃəval ʒə ʁəɡaʁd la televizjɔ̃",
+"en": "“Not me,” says the horse, “I’m watching TV.”"
+},
+{
+"id": 23,
+"fr": "« Alors je vais le faire toute seule », dit la petite poule rousse.",
+"ipa": "alɔʁ ʒə vɛ lə fɛʁ tut sœl di la pətit pul ʁus",
+"en": "“Then I am going to do it all by myself,” says the little red hen."
+},
+{
+"id": 24,
+"fr": "Donc elle cueille les framboises, une par une, toute seule.",
+"ipa": "dɔ̃k ɛl kœj le fʁɑ̃bwaz yn paʁ yn tut sœl",
+"en": "So she picks the raspberries, one by one, all by herself."
+},
+{
+"id": 25,
+"fr": "« Bon, maintenant il faut de la farine, du sucre, du lait et du beurre », dit la poule.",
+"ipa": "bɔ̃ mɛ̃tnɑ̃ il fo də la faʁin dy sykʁ dy lɛ e dy bœʁ di la pul",
+"en": "“Okay, now we need flour, sugar, milk, and butter,” says the hen."
+},
+{
+"id": 26,
+"fr": "« Qui veut m’aider à chercher les ingrédients ? »",
+"ipa": "ki vø mede a ʃɛʁʃe lez ɛ̃ɡʁedjɑ̃",
+"en": "“Who wants to help me get the ingredients?”"
+},
+{
+"id": 27,
+"fr": "« Pas moi, dit le chien, je suis trop occupé. »",
+"ipa": "pa mwa di lə ʃjɛ̃ ʒə sɥi tʁo ɔkype",
+"en": "“Not me,” says the dog, “I’m too busy.”"
+},
+{
+"id": 28,
+"fr": "« Pas moi, dit le chat, je suis trop fatigué. »",
+"ipa": "pa mwa di lə ʃa ʒə sɥi tʁo fatiɡe",
+"en": "“Not me,” says the cat, “I’m too tired.”"
+},
+{
+"id": 29,
+"fr": "« Pas moi, dit le cheval, je regarde la télévision. »",
+"ipa": "pa mwa di lə ʃəval ʒə ʁəɡaʁd la televizjɔ̃",
+"en": "“Not me,” says the horse, “I’m watching TV.”"
+},
+{
+"id": 30,
+"fr": "« Alors je vais le faire toute seule », dit la petite poule rousse.",
+"ipa": "alɔʁ ʒə vɛ lə fɛʁ tut sœl di la pətit pul ʁus",
+"en": "“Then I am going to do it all by myself,” says the little red hen."
+},
+{
+"id": 31,
+"fr": "Elle va dans le placard et elle prend la farine et le sucre.",
+"ipa": "ɛl va dɑ̃ lə plakaʁ e ɛl pʁɑ̃ la faʁin e lə sykʁ",
+"en": "She goes to the pantry and she gets the flour and the sugar."
+},
+{
+"id": 32,
+"fr": "Elle va au frigo et elle prend le beurre et le lait.",
+"ipa": "ɛl va o fʁiɡo e ɛl pʁɑ̃ lə bœʁ e lə lɛ",
+"en": "She goes to the fridge and she gets the butter and the milk."
+},
+{
+"id": 33,
+"fr": "Ensuite, elle met tout ensemble dans un grand bol, toute seule.",
+"ipa": "ɑ̃sɥit ɛl mɛ tu ɑ̃sɑ̃bl dɑ̃z œ̃ ɡʁɑ̃ bɔl tut sœl",
+"en": "Then, she puts everything together into a big bowl, all by herself."
+},
+{
+"id": 34,
+"fr": "« Qui veut m’aider à mélanger la pâte à gâteau ? » demande la petite poule rousse.",
+"ipa": "ki vø mede a melɑ̃ʒe la pat a ɡato dəmɑ̃d la pətit pul ʁus",
+"en": "“Who wants to help me mix the cake batter?” asks the little red hen."
+},
+{
+"id": 35,
+"fr": "« Pas moi, dit le chien, je suis trop occupé. »",
+"ipa": "pa mwa di lə ʃjɛ̃ ʒə sɥi tʁo ɔkype",
+"en": "“Not me,” says the dog, “I’m too busy.”"
+},
+{
+"id": 36,
+"fr": "« Pas moi, dit le chat, je suis trop fatigué. »",
+"ipa": "pa mwa di lə ʃa ʒə sɥi tʁo fatiɡe",
+"en": "“Not me,” says the cat, “I’m too tired.”"
+},
+{
+"id": 37,
+"fr": "« Pas moi, dit le cheval, je regarde la télévision. »",
+"ipa": "pa mwa di lə ʃəval ʒə ʁəɡaʁd la televizjɔ̃",
+"en": "“Not me,” says the horse, “I’m watching TV.”"
+},
+{
+"id": 38,
+"fr": "« Alors je vais le faire toute seule ! » dit la petite poule rousse.",
+"ipa": "alɔʁ ʒə vɛ lə fɛʁ tut sœl di la pətit pul ʁus",
+"en": "“Then I am going to do it all by myself!” says the little red hen."
+},
+{
+"id": 39,
+"fr": "Elle mélange la pâte jusqu’à ce que la pâte soit bien lisse.",
+"ipa": "ɛl melɑ̃ʒ la pat ʒyska sə kə la pat swa bjɛ̃ lis",
+"en": "She mixes the batter until the batter is very smooth."
+},
+{
+"id": 40,
+"fr": "Puis elle ajoute doucement les framboises dans la pâte.",
+"ipa": "pɥi ɛl aʒut dusmɑ̃ le fʁɑ̃bwaz dɑ̃ la pat",
+"en": "Then she gently adds the raspberries into the batter."
+},
+{
+"id": 41,
+"fr": "Elle verse la pâte dans un moule à gâteau et elle met le moule au four, toute seule.",
+"ipa": "ɛl vɛʁs la pat dɑ̃z œ̃ mul a ɡato e ɛl mɛ lə mul o fuʁ tut sœl",
+"en": "She pours the batter into a cake pan and she puts the pan in the oven, all by herself."
+},
+{
+"id": 42,
+"fr": "Tic-tac, tic-tac, le temps passe.",
+"ipa": "tiktak tiktak lə tɑ̃ pas",
+"en": "Tick-tock, tick-tock, time passes."
+},
+{
+"id": 43,
+"fr": "Bientôt, une odeur délicieuse sort de la cuisine.",
+"ipa": "bjɛ̃to yn odœʁ delisjøz sɔʁ də la kɥizin",
+"en": "Soon, a delicious smell comes out of the kitchen."
+},
+{
+"id": 44,
+"fr": "Le chien sent la bonne odeur, le chat sent la bonne odeur, et le cheval la sent aussi.",
+"ipa": "lə ʃjɛ̃ sɑ̃ la bɔn odœʁ lə ʃa sɑ̃ la bɔn odœʁ e lə ʃəval la sɑ̃ osi",
+"en": "The dog smells the good smell, the cat smells the good smell, and the horse smells it too."
+},
+{
+"id": 45,
+"fr": "Ils courent tous vers la cuisine.",
+"ipa": "il kuʁ tus vɛʁ la kɥizin",
+"en": "They all run toward the kitchen."
+},
+{
+"id": 46,
+"fr": "La petite poule rousse sort le gâteau du four.",
+"ipa": "la pətit pul ʁus sɔʁ lə ɡato dy fuʁ",
+"en": "The little red hen takes the cake out of the oven."
+},
+{
+"id": 47,
+"fr": "Elle pose le gâteau sur une assiette et elle ajoute un peu de sucre.",
+"ipa": "ɛl poz lə ɡato syʁ yn asjɛt e ɛl aʒut œ̃ pø də sykʁ",
+"en": "She puts the cake on a plate and she adds a little sugar."
+},
+{
+"id": 48,
+"fr": "« Alors, qui veut m’aider à manger ce gâteau ? » demande la petite poule rousse.",
+"ipa": "alɔʁ ki vø mede a mɑ̃ʒe sə ɡato dəmɑ̃d la pətit pul ʁus",
+"en": "“So, who wants to help me eat this cake?” asks the little red hen."
+},
+{
+"id": 49,
+"fr": "« Moi ! » dit le chien.",
+"ipa": "mwa di lə ʃjɛ̃",
+"en": "“Me!” says the dog."
+},
+{
+"id": 50,
+"fr": "« Moi ! » dit le chat.",
+"ipa": "mwa di lə ʃa",
+"en": "“Me!” says the cat."
+},
+{
+"id": 51,
+"fr": "« Moi ! » dit le cheval.",
+"ipa": "mwa di lə ʃəval",
+"en": "“Me!” says the horse."
+},
+{
+"id": 52,
+"fr": "« Je ne crois pas, non », dit la petite poule rousse.",
+"ipa": "ʒə nə kʁwa pa nɔ̃ di la pətit pul ʁus",
+"en": "“I do not think so, no,” says the little red hen."
+},
+{
+"id": 53,
+"fr": "« Vous ne voulez pas m’aider à faire ce gâteau, alors vous n’allez pas m’aider à le manger. »",
+"ipa": "vu nə vule pa mede a fɛʁ sə ɡato alɔʁ vu nale pa mede a lə mɑ̃ʒe",
+"en": "“You do not want to help me make this cake, so you are not going to help me eat it.”"
+},
+{
+"id": 54,
+"fr": "Elle part en courant avec le gâteau et elle mange jusqu’à la dernière miette, toute seule.",
+"ipa": "ɛl paʁ ɑ̃ kuʁɑ̃ avɛk lə ɡato e ɛl mɑ̃ʒ ʒyska la dɛʁnjɛʁ mjɛt tut sœl",
+"en": "She runs away with the cake and she eats every last crumb, all by herself."
+}
+],
+"key_vocabulary": [
+{
+"fr": "la poule",
+"en": "the hen"
+},
+{
+"fr": "roux",
+"en": "red / reddish-brown (for hair or animals)",
+"note": "feminine: rousse"
+},
+{
+"fr": "picorer",
+"en": "to peck"
+},
+{
+"fr": "le buisson",
+"en": "the bush"
+},
+{
+"fr": "la framboise",
+"en": "the raspberry"
+},
+{
+"fr": "cueillir",
+"en": "to pick (fruit or flowers)"
+},
+{
+"fr": "la farine",
+"en": "the flour"
+},
+{
+"fr": "la pâte",
+"en": "the batter / dough"
+},
+{
+"fr": "mélanger",
+"en": "to mix"
+},
+{
+"fr": "le four",
+"en": "the oven"
+},
+{
+"fr": "la miette",
+"en": "the crumb"
+}
+]
+}

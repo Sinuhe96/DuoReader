@@ -24,43 +24,58 @@ import {
 
 const PIPELINE = 'duoreader-stories-1';
 
+/**
+ * One sentence of the model output. Field names are configured by the
+ * collection (`source_field`, `target_field`, `pinyin_field`), so a French
+ * story keeps `fr`/`ipa` verbatim instead of being rewritten to `zh`/`pinyin`.
+ */
 export interface StorySentence {
   id?: number;
-  zh: string;
-  en: string;
-  pinyin?: string;
   /** 1-based paragraph number; optional when `book.json` gives paragraph lengths. */
   p?: number;
+  [field: string]: string | number | undefined;
 }
 
 export interface VocabularyEntry {
-  zh: string;
-  pinyin?: string;
-  en: string;
+  [field: string]: string | undefined;
 }
 
 export interface StoryFile {
-  title_zh: string;
-  title_en: string;
   level?: string;
   sentences: StorySentence[];
   key_vocabulary?: VocabularyEntry[];
+  [field: string]: unknown;
+}
+
+/** One illustration and the paragraph boundary it follows. */
+export interface StoryImageEntry {
+  /** Image file, relative to the collection directory. */
+  file: string;
+  alt?: string;
+  /** Insert after this 1-based paragraph; `0` puts it before the first. Defaults to 0. */
+  after_paragraph?: number;
 }
 
 export interface StoryEntry {
   /** Story JSON, relative to the collection directory. */
   file: string;
-  /** Chapter label; defaults to the story's `title_zh`. */
+  /** Chapter label; defaults to the story's source title field. */
   label?: string;
-  /** Pinyin of the title pair; the model does not emit one. */
+  /** Pinyin/IPA of the title pair; the model does not emit one. */
   pinyin?: string;
   /** Paragraph lengths in sentences, used when the story has no `p`. */
   paragraphs?: number[];
-  /** Illustration, relative to the collection directory. */
-  image?: string;
-  alt?: string;
-  /** Put the image after this 1-based paragraph; `0` puts it before the text. */
-  image_after_paragraph?: number;
+  /** Illustrations in reading order; each anchors to a paragraph boundary. */
+  images?: StoryImageEntry[];
+}
+
+/** Story JSON property names; defaults match the Chinese model output. */
+export interface StoryFields {
+  source: string;
+  target: string;
+  pinyin: string;
+  titleSource: string;
+  titleTarget: string;
 }
 
 export interface Collection {
@@ -68,6 +83,22 @@ export interface Collection {
   author?: string;
   source_lang?: string;
   target_lang?: string;
+  /** Story JSON property holding the source sentence; default `zh`. */
+  source_field?: string;
+  /** Story JSON property holding the target sentence; default `en`. */
+  target_field?: string;
+  /** Story JSON property holding the pronunciation; default `pinyin`. */
+  pinyin_field?: string;
+  /** Story JSON property holding the source title; default `title_zh`. */
+  title_source_field?: string;
+  /** Story JSON property holding the target title; default `title_en`. */
+  title_target_field?: string;
+  /** Glossary chapter label; default `词汇 · Vocabulary`. */
+  glossary_label?: string;
+  /** Glossary heading source text; default `词汇`. */
+  glossary_title?: string;
+  /** Glossary heading target text; default `Vocabulary`. */
+  glossary_target?: string;
   created_at?: string;
   stories: StoryEntry[];
 }
@@ -76,13 +107,19 @@ export type BuildStats = EmitStats;
 
 export type BuildResult = EmitResult;
 
+interface LoadedImage {
+  file: string;
+  bytes: Uint8Array;
+  mediaType: string;
+  alt: string;
+  after: number;
+}
+
 interface LoadedStory {
   entry: StoryEntry;
   data: StoryFile;
   directory: string;
-  imageName?: string;
-  imageBytes?: Uint8Array;
-  imageMediaType?: string;
+  images: LoadedImage[];
 }
 
 const MEDIA_TYPES: Record<string, string> = {
@@ -105,6 +142,12 @@ function mediaTypeFor(name: string): string | undefined {
 function safeName(value: string): string {
   const cleaned = value.replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '');
   return cleaned || 'image';
+}
+
+/** Reads a configured string field; missing or non-string fields read empty. */
+function fieldText(source: Record<string, unknown>, field: string): string {
+  const value = source[field];
+  return typeof value === 'string' ? value.trim() : '';
 }
 
 /** Groups sentences into paragraphs from `p`, or the declared lengths. */
@@ -147,11 +190,19 @@ function paragraphsOf(story: StoryFile, entry: StoryEntry): StorySentence[][] {
   return [sentences];
 }
 
-function sentencePair(sentence: StorySentence) {
-  return { source: sentence.zh, target: sentence.en, pinyin: sentence.pinyin };
+function sentencePair(sentence: StorySentence, fields: StoryFields) {
+  return {
+    source: fieldText(sentence, fields.source),
+    target: fieldText(sentence, fields.target),
+    pinyin: fieldText(sentence, fields.pinyin) || undefined,
+  };
 }
 
-async function loadStory(directory: string, entry: StoryEntry): Promise<LoadedStory> {
+async function loadStory(
+  directory: string,
+  entry: StoryEntry,
+  fields: StoryFields,
+): Promise<LoadedStory> {
   const path = join(directory, entry.file);
   let data: StoryFile;
   try {
@@ -159,32 +210,42 @@ async function loadStory(directory: string, entry: StoryEntry): Promise<LoadedSt
   } catch (cause) {
     fail(`${entry.file}: could not read the story JSON (${(cause as Error).message}).`);
   }
-  if (!data.title_zh || !data.title_en) fail(`${entry.file}: title_zh and title_en are required.`);
+  const titleSource = fieldText(data, fields.titleSource);
+  const titleTarget = fieldText(data, fields.titleTarget);
+  if (!titleSource || !titleTarget) {
+    fail(`${entry.file}: ${fields.titleSource} and ${fields.titleTarget} are required.`);
+  }
   if (!Array.isArray(data.sentences) || data.sentences.length === 0) {
     fail(`${entry.file}: sentences must be a non-empty array.`);
   }
 
-  const story: LoadedStory = { entry, data, directory };
-  if (entry.image) {
-    const bytes = new Uint8Array(await readFile(join(directory, entry.image)));
-    const mediaType = mediaTypeFor(entry.image);
-    if (!mediaType) fail(`${entry.image}: unsupported image type.`);
-    story.imageBytes = bytes;
-    story.imageMediaType = mediaType;
-    story.imageName = safeName(basename(entry.image));
+  const images: LoadedImage[] = [];
+  for (const image of entry.images ?? []) {
+    const bytes = new Uint8Array(await readFile(join(directory, image.file)));
+    const mediaType = mediaTypeFor(image.file);
+    if (!mediaType) fail(`${image.file}: unsupported image type.`);
+    images.push({
+      file: image.file,
+      bytes,
+      mediaType,
+      alt: image.alt ?? '',
+      after: image.after_paragraph ?? 0,
+    });
   }
-  return story;
+
+  return { entry, data, directory, images };
 }
 
 function storyChapter(
   story: LoadedStory,
   index: number,
   total: number,
-): { chapter: EmitChapter; image?: EmitImageFile } {
+  fields: StoryFields,
+): { chapter: EmitChapter; images: EmitImageFile[] } {
   const { data, entry } = story;
   const id = `s${index + 1}`;
   const href = `${id}.xhtml`;
-  let label = entry.label ?? data.title_zh;
+  let label = entry.label ?? fieldText(data, fields.titleSource);
   if (total > 1) label = `${index + 1} · ${label}`;
 
   const blocks: EmitBlock[] = [
@@ -192,57 +253,77 @@ function storyChapter(
       type: 'pairs',
       className: 'title-pair',
       strong: true,
-      pairs: [{ source: data.title_zh, target: data.title_en, pinyin: entry.pinyin }],
+      pairs: [
+        {
+          source: fieldText(data, fields.titleSource),
+          target: fieldText(data, fields.titleTarget),
+          pinyin: entry.pinyin,
+        },
+      ],
     },
   ];
 
-  let image: EmitImageFile | undefined;
-  if (story.imageBytes && story.imageName && story.imageMediaType) {
-    const name = `${id}-${story.imageName}`;
-    image = {
-      id: `img${index + 1}`,
-      href: `images/${name}`,
-      mediaType: story.imageMediaType,
-      bytes: story.imageBytes,
-    };
-    story.imageName = name;
-  }
-
-  const anchor = entry.image_after_paragraph ?? 0;
   const paragraphs = paragraphsOf(data, entry);
-  if (anchor < 0 || anchor > paragraphs.length) {
-    fail(`${entry.file}: image_after_paragraph ${anchor} is outside 0…${paragraphs.length}.`);
-  }
-  const imageBlock: EmitBlock | undefined = image
-    ? { type: 'image', src: image.href, alt: entry.alt ?? '' }
-    : undefined;
+  const images: EmitImageFile[] = [];
+  const atAnchor = new Map<number, EmitBlock[]>();
+  const multiple = story.images.length > 1;
 
+  story.images.forEach((image, imageIndex) => {
+    if (image.after < 0 || image.after > paragraphs.length) {
+      fail(
+        `${entry.file}: image ${image.file} anchors after paragraph ${image.after}, ` +
+          `outside 0…${paragraphs.length}.`,
+      );
+    }
+    const base = safeName(basename(image.file));
+    const name = multiple ? `${id}-${imageIndex + 1}-${base}` : `${id}-${base}`;
+    const imageId = multiple ? `img${index + 1}_${imageIndex + 1}` : `img${index + 1}`;
+    const emitted: EmitImageFile = {
+      id: imageId,
+      href: `images/${name}`,
+      mediaType: image.mediaType,
+      bytes: image.bytes,
+    };
+    images.push(emitted);
+    const block: EmitBlock = { type: 'image', src: emitted.href, alt: image.alt };
+    const anchor = image.after;
+    const group = atAnchor.get(anchor);
+    if (group) group.push(block);
+    else atAnchor.set(anchor, [block]);
+  });
+
+  blocks.push(...(atAnchor.get(0) ?? []));
   paragraphs.forEach((sentences, paragraphIndex) => {
-    if (paragraphIndex === anchor && imageBlock) blocks.push(imageBlock);
     blocks.push({
       type: 'pairs',
       className: 'story-p',
-      pairs: sentences.map(sentencePair),
+      pairs: sentences.map((sentence) => sentencePair(sentence, fields)),
     });
+    blocks.push(...(atAnchor.get(paragraphIndex + 1) ?? []));
   });
-  if (anchor === paragraphs.length && imageBlock) blocks.push(imageBlock);
 
   return {
     chapter: { id, href, label, blocks },
-    image,
+    images,
   };
 }
 
-function glossaryChapter(stories: LoadedStory[]): EmitChapter | undefined {
+function glossaryChapter(
+  stories: LoadedStory[],
+  collection: Collection,
+  fields: StoryFields,
+): EmitChapter | undefined {
   const withVocabulary = stories.filter((story) => (story.data.key_vocabulary ?? []).length > 0);
   if (withVocabulary.length === 0) return undefined;
 
+  const titleSource = collection.glossary_title ?? '词汇';
+  const titleTarget = collection.glossary_target ?? 'Vocabulary';
   const blocks: EmitBlock[] = [
     {
       type: 'pairs',
       className: 'title-pair',
       strong: true,
-      pairs: [{ source: '词汇', target: 'Vocabulary' }],
+      pairs: [{ source: titleSource, target: titleTarget }],
     },
   ];
 
@@ -252,14 +333,19 @@ function glossaryChapter(stories: LoadedStory[]): EmitChapter | undefined {
       blocks.push({
         type: 'pairs',
         className: 'glossary-group',
-        pairs: [{ source: story.data.title_zh, target: story.data.title_en }],
+        pairs: [
+          {
+            source: fieldText(story.data, fields.titleSource),
+            target: fieldText(story.data, fields.titleTarget),
+          },
+        ],
       });
     }
     for (const item of story.data.key_vocabulary ?? []) {
       blocks.push({
         type: 'pairs',
         className: 'glossary-entry',
-        pairs: [{ source: item.zh, target: item.en, pinyin: item.pinyin }],
+        pairs: [sentencePair(item as StorySentence, fields)],
       });
     }
   }
@@ -267,8 +353,8 @@ function glossaryChapter(stories: LoadedStory[]): EmitChapter | undefined {
   return {
     id: 'glossary',
     href: 'glossary.xhtml',
-    label: '词汇 · Vocabulary',
-    title: '词汇 Vocabulary',
+    label: collection.glossary_label ?? '词汇 · Vocabulary',
+    title: `${titleSource} ${titleTarget}`,
     blocks,
   };
 }
@@ -295,18 +381,25 @@ export async function buildCollection(directory: string): Promise<BuildResult> {
   const author = collection.author ?? 'Graded reader';
   const slug = safeName(basename(resolve(directory))).toLowerCase();
   const identifier = `urn:duoreader:${slug}`;
+  const fields: StoryFields = {
+    source: collection.source_field ?? 'zh',
+    target: collection.target_field ?? 'en',
+    pinyin: collection.pinyin_field ?? 'pinyin',
+    titleSource: collection.title_source_field ?? 'title_zh',
+    titleTarget: collection.title_target_field ?? 'title_en',
+  };
 
   const stories: LoadedStory[] = [];
-  for (const entry of collection.stories) stories.push(await loadStory(directory, entry));
+  for (const entry of collection.stories) stories.push(await loadStory(directory, entry, fields));
 
   const chapters: EmitChapter[] = [];
   const images: EmitImageFile[] = [];
   const usedImageNames = new Set<string>();
 
   stories.forEach((story, index) => {
-    const { chapter, image } = storyChapter(story, index, stories.length);
+    const { chapter, images: chapterImages } = storyChapter(story, index, stories.length, fields);
     chapters.push(chapter);
-    if (image) {
+    for (const image of chapterImages) {
       const name = image.href.slice('images/'.length);
       if (usedImageNames.has(name)) fail(`Duplicate image name ${name}.`);
       usedImageNames.add(name);
@@ -314,7 +407,7 @@ export async function buildCollection(directory: string): Promise<BuildResult> {
     }
   });
 
-  const glossary = glossaryChapter(stories);
+  const glossary = glossaryChapter(stories, collection, fields);
   if (glossary) chapters.push(glossary);
 
   return emitBook({

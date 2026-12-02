@@ -10,6 +10,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "book": "node tools/bepub/build.ts",
+    "epub-images": "node tools/bepub/epub-images.ts",
     "test:e2e": "npm run build && playwright test",
     "align": "node tools/align/cli.ts"
   },

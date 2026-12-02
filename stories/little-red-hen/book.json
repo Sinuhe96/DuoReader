@@ -1,0 +1,64 @@
+{
+  "title": "La petite poule rousse",
+  "author": "Conte traditionnel · Graded reader",
+  "source_lang": "fr",
+  "target_lang": "en",
+  "source_field": "fr",
+  "target_field": "en",
+  "pinyin_field": "ipa",
+  "title_source_field": "title_fr",
+  "title_target_field": "title_en",
+  "glossary_label": "Vocabulaire · Vocabulary",
+  "glossary_title": "Vocabulaire",
+  "glossary_target": "Vocabulary",
+  "created_at": "2026-01-01T00:00:00+00:00",
+  "stories": [
+    {
+      "file": "little-red-hen.json",
+      "label": "La petite poule rousse",
+      "paragraphs": [5, 5, 8, 4, 3, 5, 3, 5, 5, 4, 7],
+      "images": [
+        {
+          "file": "images/0001_redhen00.jpg",
+          "alt": "The little red hen beside the egg she has laid",
+          "after_paragraph": 1
+        },
+        {
+          "file": "images/0002_redhen04.jpg",
+          "alt": "The cat and dog asleep while the horse watches television",
+          "after_paragraph": 2
+        },
+        {
+          "file": "images/0003_redhen05a.jpg",
+          "alt": "The little red hen daydreaming about a raspberry cake",
+          "after_paragraph": 3
+        },
+        {
+          "file": "images/0004_redhen07.jpg",
+          "alt": "The little red hen picking raspberries into a bowl",
+          "after_paragraph": 5
+        },
+        {
+          "file": "images/0005_redhen08.jpg",
+          "alt": "The little red hen at the pantry and the open fridge",
+          "after_paragraph": 7
+        },
+        {
+          "file": "images/0006_redhen09.jpg",
+          "alt": "Raspberry cake batter in a tin",
+          "after_paragraph": 8
+        },
+        {
+          "file": "images/0007_redhen10.jpg",
+          "alt": "The cat, dog, and horse crowd the oven as the hen takes out the cake",
+          "after_paragraph": 10
+        },
+        {
+          "file": "images/0008_redhen12.jpg",
+          "alt": "Crumbs on an empty plate",
+          "after_paragraph": 11
+        }
+      ]
+    }
+  ]
+}
