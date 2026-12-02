@@ -1,0 +1,54 @@
+{
+  "title": "Le chêne",
+  "author": "Conte traditionnel · Graded reader",
+  "source_lang": "fr",
+  "target_lang": "en",
+  "source_field": "fr",
+  "target_field": "en",
+  "ipa_pinyin_field": "ipa",
+  "title_source_field": "title_fr",
+  "title_target_field": "title_en",
+  "glossary_label": "Vocabulaire · Vocabulary",
+  "glossary_title": "Vocabulaire",
+  "glossary_target": "Vocabulary",
+  "created_at": "2026-01-01T00:00:00+00:00",
+  "stories": [
+    {
+      "file": "the-oak-tree.json",
+      "label": "Le chêne",
+      "paragraphs": [2, 1, 6, 4, 4, 2, 5, 4, 1],
+      "images": [
+        {
+          "file": "images/0009_oak1.jpg",
+          "alt": "Two hikers walking through dry, brown hills",
+          "after_paragraph": 1
+        },
+        {
+          "file": "images/0011_oak9.jpg",
+          "alt": "The hikers look up at the large oak tree",
+          "after_paragraph": 2
+        },
+        {
+          "file": "images/0010_oak3.jpg",
+          "alt": "An apple tree and a pear tree side by side",
+          "after_paragraph": 3
+        },
+        {
+          "file": "images/0012_oak4.jpg",
+          "alt": "The hikers shelter under the oak tree in the rain",
+          "after_paragraph": 5
+        },
+        {
+          "file": "images/0013_oak6.jpg",
+          "alt": "The hikers warm themselves by a campfire under the oak tree at night",
+          "after_paragraph": 7
+        },
+        {
+          "file": "images/0014_oak7.jpg",
+          "alt": "The hikers asleep in sleeping bags beside the embers",
+          "after_paragraph": 8
+        }
+      ]
+    }
+  ]
+}

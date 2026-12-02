@@ -143,6 +143,11 @@ text, so image placement cannot be derived from it.
 from *Fable Stories*, 11 paragraphs of 54 French/English sentence pairs with
 IPA above the French, and an 11-entry `Vocabulaire · Vocabulary` chapter.
 
+`stories/the-oak-tree/` repeats the whole pipeline with no changes to `tools/`:
+6 illustrations from the same EPUB, 9 paragraphs of 29 French/English pairs
+with IPA, and an 11-entry glossary. It is the regression case for the commands
+above.
+
 ## Editions
 
 The book identity is the sha256 of `reader-master.epub`, so the builder pins a

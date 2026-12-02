@@ -566,6 +566,14 @@ the gate. CI checks out full history because the build number is the commit coun
   `ipa_pinyin_field: "ipa"`. Its IPA line is device-verified on 2026-12-02.
   Rebuilding either collection after the attribute rename is a new edition id;
   the reader still accepts the old `data-pinyin` attribute.
+- `stories/the-oak-tree/` is the second fr/en collection and the end-to-end
+  check that the tools need no changes: `npm run epub-images` extracted six
+  illustrations from the same *Fable Stories* EPUB, and `npm run book` built
+  29 sentence pairs with IPA, 9 paragraphs, and an 11-entry
+  `Vocabulaire · Vocabulary` chapter (42 pairs total, `book-f075c910f10e`).
+  Imported in Chromium at 390×844: title pair, 29 IPA lines above the French,
+  all six images at their anchors, the chapter sheet, and the glossary render;
+  the IPA span is `lang="und-Latn"`. Not device-verified.
 - The top bar offers `Chapters`, `Aa`, `Library`; the chapter list is a sheet
   (`chapters.spec.ts`), so the reading screen names no chapter and an in-text
   heading never appears twice. Shipped in 0.11.0.
