@@ -124,7 +124,10 @@ Mapping details worth knowing:
 ## Illustrations from a full EPUB
 
 When the story text is an adapted model output but the pictures live in a
-publisher EPUB, copy the chapter's images first:
+publisher EPUB, copy the chapter's images first. This is not the
+two-edition pipeline in `ALIGNMENT.md`: there the pairs come from two complete
+texts and sentence alignment; here the text is model output and only the
+pictures are borrowed.
 
 ```bash
 npm run epub-images -- "test_data/Fable Stories.epub" 0000_The_Little_Red_Hen_ stories/little-red-hen/images
@@ -160,3 +163,5 @@ Import the ZIP on a device (or in Chromium through `npm run test:e2e`'s
 server); check the chapter sheet lists every story plus the glossary, each
 illustration is where its `images[].after_paragraph` says, and IPA/pinyin
 appears above the source with `IPA / Pinyin: Above source`.
+Device-verified on 2026-12-02: pinyin above the Chinese in `sima-guang`, and
+IPA above the French in `little-red-hen`.

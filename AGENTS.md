@@ -553,7 +553,8 @@ the gate. CI checks out full history because the build number is the commit coun
   into a two-chapter ZIP (story + `词汇 · Vocabulary`, 45 pairs, 1 image).
   Verified by importing that ZIP in Chromium: title pair, illustration,
   IPA/pinyin above every sentence, the chapter sheet, and the two-column
-  glossary all render. Not device-verified. The prompt fields the builder
+  glossary all render. The pinyin line is device-verified on 2026-12-02; the
+  rest of the ZIP was checked in Chromium only. The prompt fields the builder
   relies on (`p`, sentence `ipa_pinyin`) are documented in
   `stories/README.md`.
 - `stories/little-red-hen/` is the first non-Chinese collection: 54 fr/en
@@ -562,9 +563,9 @@ the gate. CI checks out full history because the build number is the commit coun
   source because the JSON carries its `ipa`; the English is the target even
   though it is the historical original. `book.json` maps
   `title_fr`/`fr` as source, `title_en`/`en` as target, and
-  `ipa_pinyin_field: "ipa"`. Rebuilding either collection after the attribute
-  rename is a new edition id; the reader still accepts the old
-  `data-pinyin` attribute.
+  `ipa_pinyin_field: "ipa"`. Its IPA line is device-verified on 2026-12-02.
+  Rebuilding either collection after the attribute rename is a new edition id;
+  the reader still accepts the old `data-pinyin` attribute.
 - The top bar offers `Chapters`, `Aa`, `Library`; the chapter list is a sheet
   (`chapters.spec.ts`), so the reading screen names no chapter and an in-text
   heading never appears twice. Shipped in 0.11.0.
