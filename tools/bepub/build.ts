@@ -26,7 +26,7 @@ const PIPELINE = 'duoreader-stories-1';
 
 /**
  * One sentence of the model output. Field names are configured by the
- * collection (`source_field`, `target_field`, `pinyin_field`), so a French
+ * collection (`source_field`, `target_field`, `ipa_pinyin_field`), so a French
  * story keeps `fr`/`ipa` verbatim instead of being rewritten to `zh`/`pinyin`.
  */
 export interface StorySentence {
@@ -61,8 +61,8 @@ export interface StoryEntry {
   file: string;
   /** Chapter label; defaults to the story's source title field. */
   label?: string;
-  /** Pinyin/IPA of the title pair; the model does not emit one. */
-  pinyin?: string;
+  /** IPA/pinyin of the title pair; the model does not emit one. */
+  ipa_pinyin?: string;
   /** Paragraph lengths in sentences, used when the story has no `p`. */
   paragraphs?: number[];
   /** Illustrations in reading order; each anchors to a paragraph boundary. */
@@ -73,7 +73,7 @@ export interface StoryEntry {
 export interface StoryFields {
   source: string;
   target: string;
-  pinyin: string;
+  ipaPinyin: string;
   titleSource: string;
   titleTarget: string;
 }
@@ -87,8 +87,8 @@ export interface Collection {
   source_field?: string;
   /** Story JSON property holding the target sentence; default `en`. */
   target_field?: string;
-  /** Story JSON property holding the pronunciation; default `pinyin`. */
-  pinyin_field?: string;
+  /** Story JSON property holding the IPA/pinyin; default `ipa_pinyin`. */
+  ipa_pinyin_field?: string;
   /** Story JSON property holding the source title; default `title_zh`. */
   title_source_field?: string;
   /** Story JSON property holding the target title; default `title_en`. */
@@ -194,7 +194,7 @@ function sentencePair(sentence: StorySentence, fields: StoryFields) {
   return {
     source: fieldText(sentence, fields.source),
     target: fieldText(sentence, fields.target),
-    pinyin: fieldText(sentence, fields.pinyin) || undefined,
+    ipaPinyin: fieldText(sentence, fields.ipaPinyin) || undefined,
   };
 }
 
@@ -257,7 +257,7 @@ function storyChapter(
         {
           source: fieldText(data, fields.titleSource),
           target: fieldText(data, fields.titleTarget),
-          pinyin: entry.pinyin,
+          ipaPinyin: entry.ipa_pinyin,
         },
       ],
     },
@@ -384,7 +384,7 @@ export async function buildCollection(directory: string): Promise<BuildResult> {
   const fields: StoryFields = {
     source: collection.source_field ?? 'zh',
     target: collection.target_field ?? 'en',
-    pinyin: collection.pinyin_field ?? 'pinyin',
+    ipaPinyin: collection.ipa_pinyin_field ?? 'ipa_pinyin',
     titleSource: collection.title_source_field ?? 'title_zh',
     titleTarget: collection.title_target_field ?? 'title_en',
   };

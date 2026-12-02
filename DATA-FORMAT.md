@@ -136,7 +136,7 @@ keeps its place instead of swallowing the prose around it.
 | `data-pair-id` | `<bid>:<start>:<end>`; **required** — a pair without it is dropped; globally unique position key |
 | `data-bid` | Block id; uniform inside one block; globally contiguous from 0 in reading order (sample: `0…665`) |
 | `data-start`, `data-end` | Character offsets of the pair inside the block's source text |
-| `data-pinyin` | Optional romanization of the source sentence, on the `reader-src` span. Not part of `source`: the parser folds runs of whitespace to one space, trims, and stores it as `Pair.pinyin`. Ignored by readers before 0.12.0, so an archive may carry it unconditionally. Not present in the two samples |
+| `data-ipa-pinyin` | Optional IPA or pinyin of the source sentence, on the `reader-src` span. Not part of `source`: the parser folds runs of whitespace to one space, trims, and stores it as `Pair.ipaPinyin`. The pre-0.22.0 spelling `data-pinyin` is still read. Ignored by readers before 0.12.0, so an archive may carry it unconditionally. Not present in the two samples |
 | `lang` on src/tgt | Language tags; fallback when OPF/manifest lack languages |
 | inline markup | `<i>`, `<b>`, `<em>`, `<strong>`, `<br>` may appear inside `reader-src`/`reader-tgt`. In the sample all 16 `<i>` sit inside `reader-src` (15 pairs; one pair has two) and no `reader-tgt` carries markup, so the translation is unformatted by the producer. The single `<br>` is in the source-only `d_022` block |
 
@@ -182,8 +182,8 @@ stored as written.
 A producer may ship key-vocabulary glosses in `glossary.json` inside
 `reader-master.epub`. It is listed in the OPF manifest with
 `media-type="application/json"` and is **not** in the spine, so it is not a
-chapter and changes the book bytes (and therefore `book.id`) exactly like
-pinyin. A missing file is normal; a malformed one degrades to no glosses plus
+chapter and changes the book bytes (and therefore `book.id`) exactly like an
+IPA/pinyin line. A missing file is normal; a malformed one degrades to no glosses plus
 a warning, never a failed import.
 
 ```json
@@ -197,7 +197,7 @@ a warning, never a failed import.
     "term": "verflucht",
     "lemma": "verfluchen",
     "pos": "verb",
-    "pinyin": "…",
+    "ipa_pinyin": "…",
     "gloss": "cursed"
   }
 ]
@@ -211,7 +211,7 @@ a warning, never a failed import.
 | `term` | yes | Surface form at that occurrence |
 | `gloss` | yes | Meaning shown verbatim; read-only edition data |
 | `id` | no | Producer id; defaults to `pairId:start:end:index` |
-| `lemma`, `pos`, `pinyin` | no | Base form, part of speech, romanization; hints, not user state |
+| `lemma`, `pos`, `ipa_pinyin` | no | Base form, part of speech, IPA or pinyin; hints, not user state. `pinyin` is the pre-0.22.0 spelling and is still read |
 
 The parser validates every field, skips unreadable entries with a warning, and
 caps the list at 5,000. Glosses are persisted with the book and deleted with
@@ -296,8 +296,8 @@ equals `source`/`target`.
 3. Emit `reader-master.epub`: one element per paragraph — a top-level `<body>`
    child, or a `<p>` inside a wrapper that carries no pair spans — with
    `reader-pair` spans with `data-pair-id`/`data-bid`/`data-start`/`data-end`
-   and `lang`-tagged children; add `data-pinyin` on `reader-src` when the
-   source language is romanizable; optionally add `glossary.json` (manifest
+   and `lang`-tagged children; add `data-ipa-pinyin` on `reader-src` when the
+   source carries IPA or pinyin; optionally add `glossary.json` (manifest
    item, not in the spine; §4.1); `mimetype` first and stored, complete OPF
    manifest, NCX labels, relative image paths.
 4. Emit `bilingual-sentence.epub`, `bilingual-paragraph.epub`, and

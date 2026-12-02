@@ -123,21 +123,21 @@ function makeArchive(
   });
 }
 
-describe('pinyin', () => {
-  it('reads data-pinyin from the source span as one trimmed line', () => {
+describe('IPA / pinyin', () => {
+  it('reads data-ipa-pinyin, falls back to data-pinyin, and ignores the target span', () => {
     const book = parseBePubZip(
       makeArchive(
         `
         <div class="standard_oe">
           <span class="reader-pair" data-pair-id="12:0:4" data-bid="12" data-start="0" data-end="4">
-            <span class="reader-src" lang="zh-Hans" data-pinyin="  Hěn   jiǔ yǐqián ">很久以前</span>
+            <span class="reader-src" lang="zh-Hans" data-ipa-pinyin="  Hěn   jiǔ yǐqián ">很久以前</span>
             <span class="reader-tgt" lang="en">Long ago</span>
           </span>
         </div>
         <div class="standard_oe">
           <span class="reader-pair" data-pair-id="13:0:2" data-bid="13" data-start="0" data-end="2">
-            <span class="reader-src" lang="zh-Hans" data-pinyin="   ">他叫</span>
-            <span class="reader-tgt" lang="en" data-pinyin="Tā jiào">His name is</span>
+            <span class="reader-src" lang="zh-Hans" data-pinyin="Tā jiào">他叫</span>
+            <span class="reader-tgt" lang="en" data-pinyin="ignored">His name is</span>
           </span>
         </div>
       `,
@@ -150,7 +150,7 @@ describe('pinyin', () => {
       block.type === 'pairs' ? block.pairs : [],
     );
 
-    expect(pairs.map((pair) => pair.pinyin)).toEqual(['Hěn jiǔ yǐqián', undefined]);
+    expect(pairs.map((pair) => pair.ipaPinyin)).toEqual(['Hěn jiǔ yǐqián', 'Tā jiào']);
   });
 });
 
@@ -640,7 +640,7 @@ describe('edition glossary', () => {
             term: 'bleibt',
             lemma: 'bleiben',
             pos: 'verb',
-            pinyin: 'bleibt',
+            ipa_pinyin: 'bleibt',
             gloss: 'stays',
           },
           {
@@ -649,6 +649,7 @@ describe('edition glossary', () => {
             start: 12,
             end: 17,
             term: 'stays',
+            pinyin: 'stays',
             gloss: 'bleibt',
           },
         ]),
@@ -667,7 +668,7 @@ describe('edition glossary', () => {
         term: 'bleibt',
         lemma: 'bleiben',
         pos: 'verb',
-        pinyin: 'bleibt',
+        ipaPinyin: 'bleibt',
         gloss: 'stays',
       },
       {
@@ -677,6 +678,7 @@ describe('edition glossary', () => {
         start: 12,
         end: 17,
         term: 'stays',
+        ipaPinyin: 'stays',
         gloss: 'bleibt',
       },
     ]);

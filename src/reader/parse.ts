@@ -369,7 +369,8 @@ function glossFrom(value: unknown, index: number): BookGloss | undefined {
   const id = optionalString(raw.id);
   const lemma = optionalString(raw.lemma);
   const pos = optionalString(raw.pos);
-  const pinyin = optionalString(raw.pinyin);
+  // `pinyin` is the pre-0.22.0 spelling of `ipa_pinyin`.
+  const ipaPinyin = optionalString(raw.ipa_pinyin) ?? optionalString(raw.pinyin);
   return {
     id: id ?? `${pairId}:${start}:${end}:${index}`,
     pairId,
@@ -379,7 +380,7 @@ function glossFrom(value: unknown, index: number): BookGloss | undefined {
     term,
     ...(lemma ? { lemma } : {}),
     ...(pos ? { pos } : {}),
-    ...(pinyin ? { pinyin } : {}),
+    ...(ipaPinyin ? { ipaPinyin } : {}),
     gloss,
   };
 }
@@ -542,9 +543,13 @@ function inlineRuns(element: Element | undefined): InlineRun[] | undefined {
   return runs;
 }
 
-/** `data-pinyin` gives the source line's romanization; it is one line, so fold whitespace. */
-function pinyinAttr(element: Element | undefined): string | undefined {
-  const value = element?.getAttribute('data-pinyin');
+/**
+ * `data-ipa-pinyin` gives the source line's IPA or pinyin; it is one line, so
+ * fold whitespace. `data-pinyin` is the pre-0.22.0 attribute.
+ */
+function ipaPinyinAttr(element: Element | undefined): string | undefined {
+  const value =
+    element?.getAttribute('data-ipa-pinyin') ?? element?.getAttribute('data-pinyin');
   if (!value) return undefined;
   const text = value.replace(/\s+/g, ' ').trim();
   return text || undefined;
@@ -605,7 +610,7 @@ function parseChapter(
         end: offsetAttr(pairElement, 'data-end'),
         source,
         target,
-        pinyin: pinyinAttr(sourceElement),
+        ipaPinyin: ipaPinyinAttr(sourceElement),
         sourceRuns: inlineRuns(sourceElement),
         targetRuns: inlineRuns(targetElement),
       });

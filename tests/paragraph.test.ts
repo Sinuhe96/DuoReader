@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blockParagraph, paragraphPinyin } from '../src/reader/paragraph';
+import { blockParagraph, paragraphIpaPinyin } from '../src/reader/paragraph';
 import type { Block, InlineRun, Pair } from '../src/reader/types';
 
 type PairsBlock = Extract<Block, { type: 'pairs' }>;
@@ -157,28 +157,28 @@ describe('blockParagraph', () => {
   });
 });
 
-describe('paragraphPinyin', () => {
-  it('joins the sentence pinyin with one space', () => {
-    const joined = paragraphPinyin(
+describe('paragraphIpaPinyin', () => {
+  it('joins the sentence IPA/pinyin with one space', () => {
+    const joined = paragraphIpaPinyin(
       block([
-        pair({ id: '1:0:4', source: '很久以前', pinyin: 'Hěn jiǔ yǐqián' }),
-        pair({ id: '1:4:8', source: '有一个孩子', pinyin: 'yǒu yí gè háizi' }),
+        pair({ id: '1:0:4', source: '很久以前', ipaPinyin: 'Hěn jiǔ yǐqián' }),
+        pair({ id: '1:4:8', source: '有一个孩子', ipaPinyin: 'yǒu yí gè háizi' }),
       ]),
     );
 
     expect(joined).toBe('Hěn jiǔ yǐqián yǒu yí gè háizi');
   });
 
-  it('skips sentences without pinyin and returns an empty line when none has it', () => {
+  it('skips sentences without IPA/pinyin and returns an empty line when none has it', () => {
     expect(
-      paragraphPinyin(
+      paragraphIpaPinyin(
         block([
-          pair({ id: '2:0:2', source: '他叫', pinyin: 'Tā jiào' }),
+          pair({ id: '2:0:2', source: '他叫', ipaPinyin: 'Tā jiào' }),
           pair({ id: '2:2:4', source: '司马光' }),
         ]),
       ),
     ).toBe('Tā jiào');
 
-    expect(paragraphPinyin(block([pair({ id: '3:0:1', source: '水' })]))).toBe('');
+    expect(paragraphIpaPinyin(block([pair({ id: '3:0:1', source: '水' })]))).toBe('');
   });
 });

@@ -15,7 +15,7 @@ export const DEFAULT_CREATED_AT = '2026-01-01T00:00:00+00:00';
 export interface EmitPair {
   source: string;
   target: string;
-  pinyin?: string;
+  ipaPinyin?: string;
 }
 
 export interface EmitParagraph {
@@ -141,14 +141,14 @@ function paragraphMarkup(
     const start = offset;
     const end = start + source.length;
     const id = `${bid}:${start}:${end}`;
-    const pinyin = pair.pinyin?.replace(/\s+/g, ' ').trim();
-    const pinyinAttr = pinyin ? ` data-pinyin=${xmlAttr(pinyin)}` : '';
+    const ipaPinyin = pair.ipaPinyin?.replace(/\s+/g, ' ').trim();
+    const ipaPinyinAttr = ipaPinyin ? ` data-ipa-pinyin=${xmlAttr(ipaPinyin)}` : '';
     const wrap = (text: string): string =>
       block.strong ? `<strong>${escapeXml(text)}</strong>` : escapeXml(text);
 
     parts.push(
       `<span class="reader-pair" data-pair-id="${id}" data-bid="${bid}" data-start="${start}" data-end="${end}">` +
-        `<span class="reader-src" lang=${xmlAttr(sourceLang)}${pinyinAttr}>${wrap(source)}</span>` +
+        `<span class="reader-src" lang=${xmlAttr(sourceLang)}${ipaPinyinAttr}>${wrap(source)}</span>` +
         `<span class="reader-tgt" lang=${xmlAttr(targetLang)}>${wrap(target)}</span>` +
         '</span>',
     );

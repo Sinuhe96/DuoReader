@@ -243,7 +243,7 @@ export function makeChaptersZip(): Uint8Array {
   });
 }
 
-/** Two paragraphs; two sentences carry pinyin, the third has none. */
+/** Two paragraphs; two sentences carry IPA/pinyin, the third has none. */
 export function makePinyinZip(): Uint8Array {
   const chapter = `<?xml version="1.0" encoding="utf-8"?>
 <html xmlns="http://www.w3.org/1999/xhtml" lang="zh-Hans">
@@ -251,11 +251,11 @@ export function makePinyinZip(): Uint8Array {
   <body>
     <div class="standard_oe">
       <span class="reader-pair" data-pair-id="20:0:4" data-bid="20" data-start="0" data-end="4">
-        <span class="reader-src" lang="zh-Hans" data-pinyin="Hěn jiǔ yǐqián">很久以前</span>
+        <span class="reader-src" lang="zh-Hans" data-ipa-pinyin="Hěn jiǔ yǐqián">很久以前</span>
         <span class="reader-tgt" lang="en">Long ago</span>
       </span>
       <span class="reader-pair" data-pair-id="20:4:9" data-bid="20" data-start="4" data-end="9">
-        <span class="reader-src" lang="zh-Hans" data-pinyin="yǒu yí gè háizi">有一个孩子</span>
+        <span class="reader-src" lang="zh-Hans" data-ipa-pinyin="yǒu yí gè háizi">有一个孩子</span>
         <span class="reader-tgt" lang="en">there was a child</span>
       </span>
     </div>

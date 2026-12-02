@@ -56,7 +56,7 @@ describe('sima-guang collection', () => {
     expect(book.warnings).toEqual([]);
   });
 
-  it('puts a strong, pinyin-annotated title pair first and the image after it', async () => {
+  it('puts a strong, IPA/pinyin-annotated title pair first and the image after it', async () => {
     const meta = JSON.parse(await readFile(join(collectionDir, 'book.json'), 'utf8'));
     const story = JSON.parse(
       await readFile(join(collectionDir, meta.stories[0].file), 'utf8'),
@@ -69,7 +69,7 @@ describe('sima-guang collection', () => {
     const pair = title.pairs[0];
     expect(pair.source).toBe(story.title_zh);
     expect(pair.target).toBe(story.title_en);
-    expect(pair.pinyin).toBe(meta.stories[0].pinyin);
+    expect(pair.ipaPinyin).toBe(meta.stories[0].ipa_pinyin);
     expect(pair.sourceRuns).toEqual([{ text: story.title_zh, style: 'strong' }]);
     expect(pair.targetRuns).toEqual([{ text: story.title_en, style: 'strong' }]);
 
@@ -102,7 +102,7 @@ describe('sima-guang collection', () => {
     expect(built).toEqual(expected);
   });
 
-  it('annotates every sentence and every vocabulary entry with its pinyin', async () => {
+  it('annotates every sentence and every vocabulary entry with its IPA/pinyin', async () => {
     const meta = JSON.parse(await readFile(join(collectionDir, 'book.json'), 'utf8'));
     const story = JSON.parse(
       await readFile(join(collectionDir, meta.stories[0].file), 'utf8'),
@@ -118,7 +118,7 @@ describe('sima-guang collection', () => {
       1 +
       story.sentences.filter((sentence) => sentence.pinyin).length +
       (story.key_vocabulary ?? []).filter((entry) => entry.pinyin).length;
-    const withPinyin = allPairs(book).filter((pair) => pair.pinyin);
+    const withPinyin = allPairs(book).filter((pair) => pair.ipaPinyin);
     expect(withPinyin.length).toBe(expectedPinyin);
   });
 
@@ -231,7 +231,7 @@ describe('collection rules', () => {
 describe('little-red-hen collection', () => {
   const directory = join(process.cwd(), 'stories', 'little-red-hen');
 
-  it('reads English source and French target fields, anchoring eight illustrations', async () => {
+  it('reads French source with IPA and English target, anchoring eight illustrations', async () => {
     const meta = JSON.parse(await readFile(join(directory, 'book.json'), 'utf8'));
     const story = JSON.parse(await readFile(join(directory, meta.stories[0].file), 'utf8'));
     const book = parseBePubZip(
@@ -240,11 +240,11 @@ describe('little-red-hen collection', () => {
     );
 
     expect(book.title).toBe(meta.title);
-    expect(book.sourceLang).toBe('en');
-    expect(book.targetLang).toBe('fr');
+    expect(book.sourceLang).toBe('fr');
+    expect(book.targetLang).toBe('en');
     expect(book.chapters.map((chapter) => chapter.label)).toEqual([
       meta.stories[0].label,
-      'Vocabulary · Vocabulaire',
+      'Vocabulaire · Vocabulary',
     ]);
     expect(book.stats.images).toBe(8);
     expect(book.stats.imageBlocks).toBe(8);
@@ -254,9 +254,9 @@ describe('little-red-hen collection', () => {
     const title = blocks[0];
     expect(title.type).toBe('pairs');
     if (title.type !== 'pairs') return;
-    expect(title.pairs[0].source).toBe(story.title_en);
-    expect(title.pairs[0].target).toBe(story.title_fr);
-    expect(title.pairs[0].pinyin).toBeUndefined();
+    expect(title.pairs[0].source).toBe(story.title_fr);
+    expect(title.pairs[0].target).toBe(story.title_en);
+    expect(title.pairs[0].ipaPinyin).toBeUndefined();
 
     const imageBlocks = blocks.filter((block) => block.type === 'image');
     expect(imageBlocks.map((block) => (block.type === 'image' ? block.alt : ''))).toEqual(
@@ -274,14 +274,14 @@ describe('little-red-hen collection', () => {
       expected.push(
         story.sentences
           .slice(cursor, cursor + length)
-          .map((sentence: { en: string }) => sentence.en)
+          .map((sentence: { fr: string }) => sentence.fr)
           .join(' '),
       );
       cursor += length;
     }
     expect(paragraphs.map(textOfBlock)).toEqual(expected);
-    // The JSON carries French IPA, but the format draws pronunciation above
-    // the source only, so an English source emits none.
-    expect(allPairs(book).filter((pair) => pair.pinyin).length).toBe(0);
+    expect(allPairs(book).filter((pair) => pair.ipaPinyin).length).toBe(
+      story.sentences.length,
+    );
   });
 });

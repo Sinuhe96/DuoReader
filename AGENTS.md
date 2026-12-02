@@ -27,13 +27,13 @@ compact. Add new documents to the table above.
 | `src/build-info.ts` | `BUILD_INFO` injected at build time; `formatBuildTag` |
 |`src/reader/parse.ts`|Outer ZIP → `reader-master.epub` → OPF/NCX/spine → chapters, pairs, images, optional edition glossary, stats, warnings; computes `book.id`; contract in `DATA-FORMAT.md`|
 | `src/reader/archive.ts` | ZIP access and XML parsing helpers; `ImportError` for user-facing failures |
-| `src/reader/types.ts` | `Book`, `Chapter`, `Block`, `Pair`, `InlineRun`, `Annotation`, `BookGloss`, `VocabularyEntry`, `ReaderSettings`, `DisplayMode`, `LanguagesMode`, `LanguageOrder`, `PinyinMode`, `ReadingPosition`, `ReadingTime`, `ReadingDay`, `ReaderTheme`/`ReaderPalette` |
-| `src/reader/paragraph.ts` | `blockParagraph(block)` — `InlineRun[]` for source (offset gaps) and target (single-space join), plus `ranges` mapping each pair to DOM text offsets; `paragraphPinyin(block)` for a block's one-line pinyin; render-time only |
-| `src/reader/marks.ts` | `markTextRange(line, start, end, className)` — splits text nodes and wraps a range in `<mark>`; skips `.pinyin`; returns the marks so a word can carry its annotation id; never `innerHTML` |
+| `src/reader/types.ts` | `Book`, `Chapter`, `Block`, `Pair`, `InlineRun`, `Annotation`, `BookGloss`, `VocabularyEntry`, `ReaderSettings`, `DisplayMode`, `LanguagesMode`, `LanguageOrder`, `IpaPinyinMode`, `ReadingPosition`, `ReadingTime`, `ReadingDay`, `ReaderTheme`/`ReaderPalette` |
+| `src/reader/paragraph.ts` | `blockParagraph(block)` — `InlineRun[]` for source (offset gaps) and target (single-space join), plus `ranges` mapping each pair to DOM text offsets; `paragraphIpaPinyin(block)` for a block's one-line IPA/pinyin; render-time only |
+| `src/reader/marks.ts` | `markTextRange(line, start, end, className)` — splits text nodes and wraps a range in `<mark>`; skips `.ipa-pinyin`; returns the marks so a word can carry its annotation id; never `innerHTML` |
 | `src/reader/words.ts` | `wordAt(text, offset, lang)` (`Intl.Segmenter`), `adjacentWords`/`extendWordRange` for phrase ranges, `pairTextMap` (pair string ↔ DOM runs, breaks included), `glossAt` (overlap then exact term) and `glossSpanAt` (longest covering gloss), `countWords`; pure, unit-tested |
 | `src/reader/vocabulary.ts` | Words screen logic: `groupVocabulary` (one group per language pair, largest first, newest-first rows), `filterVocabulary`, `statusCounts`, `languageName`/`pairTitle`, `vocabularyCsv` (Anki field order), `vocabularyFileName`; pure, unit-tested |
 | `src/reader/position.ts` | `textPairId`, `firstPairId` (pairs first, then a plain chapter's first text block), `chapterForPair` (pair id → owning chapter, text passages included), `progressAt` — pair-based progress |
-| `src/reader/settings.ts` | Defaults, normalization, themes, `DISPLAY_MODES`, `LANGUAGE_MODES`, `LANGUAGE_ORDERS`, `PINYIN_MODES`, `resolveTheme`, `THEME_COLORS`, `THEME_HINT_KEY` |
+| `src/reader/settings.ts` | Defaults, normalization, themes, `DISPLAY_MODES`, `LANGUAGE_MODES`, `LANGUAGE_ORDERS`, `IPA_PINYIN_MODES`, `resolveTheme`, `THEME_COLORS`, `THEME_HINT_KEY` |
 | `src/reader/reading-time.ts` | Session minutes (rounded-up span plus the grace minute), `localDateKey`, `formatReadingTime`; pure, unit-tested |
 | `src/reader/fonts.json` | Font catalog (`id`, `label`, `stack`, `default`) |
 | `src/reader/fonts.ts` | Catalog accessors: `READER_FONTS`, `DEFAULT_FONT_ID`, `normalizeFontId`, `fontStack` |
@@ -45,7 +45,7 @@ compact. Add new documents to the table above.
 | `tools/bepub/epub-images.ts` | `npm run epub-images -- <epub> <chapter> <dir>`: copies the images one spine document references, in order, and prints the `images[]` entries |
 | `tools/align/` | Two-edition aligner: EPUB and PDF-OCR adapters, sentence DP, review HTML, aligned-book emitter; `npm run align -- out/align/<case>/case.json` |
 | `stories/<collection>/` | Authored collections: `book.json`, verbatim model story JSON, images; built into `out/books/*.zip` (gitignored) |
-| `tests/*.test.ts` | Vitest: parse (offsets, inline runs, pinyin), paragraph derivation, position, reading time, settings, storage, build info, BePub builder |
+| `tests/*.test.ts` | Vitest: parse (offsets, inline runs, IPA/pinyin), paragraph derivation, position, reading time, settings, storage, build info, BePub builder |
 | `tests/e2e/*.spec.ts` | Playwright against `dist/`; `book-fixture.ts` builds a tiny EPUB |
 | `.github/workflows/` | CI: install, test, build, Playwright, deploy to Pages |
 
@@ -222,7 +222,7 @@ the gate. CI checks out full history because the build number is the commit coun
   the new learning segments 36 — three heights for one kind of control.
   `tests/e2e/control-heights.spec.ts` measures them all.
 - **Reading shape is four choice rows, one disclosure.** `Display`,
-  `Languages`, `Order`, and `Pinyin` live in the `Aa` sheet as rows of
+  `Languages`, `Order`, and `IPA / Pinyin` live in the `Aa` sheet as rows of
   `aria-pressed`
   buttons (`choiceRow()` in `main.ts`), never `<select>`: the sheet owns its
   controls, so no native picker can be presented, wait, or open-then-close
@@ -232,8 +232,8 @@ the gate. CI checks out full history because the build number is the commit coun
   visible language stays primary; `Order` is mirrored as `<html data-order>`
   and decides whether `.tgt` (`source-first`) or `.src` (`target-first`) is the
   muted, 0.9em, rule-indented line — changing the order swaps the roles and
-  re-renders, so no element carries stale formatting. `Pinyin` prepends a line
-  inside `.src`, so it hides and reorders with the source and needs no
+  re-renders, so no element carries stale formatting. `IPA / Pinyin` prepends
+  a line inside `.src`, so it hides and reorders with the source and needs no
   visibility rule of its own.
   `appendLanguages`
   drops the hidden language and orders the rest, so hidden text never reaches
@@ -360,10 +360,10 @@ the gate. CI checks out full history because the build number is the commit coun
 8. Never add tests that only assert wiring, echoes, or source text. Test
    contracts: normalization, migration, position, parsing, export.
 
-## 7. Current state (2026-12-01)
+## 7. Current state (2026-12-02)
 
-- Version 0.21.0; display modes, inline runs, the three language modes,
-  language order, pinyin, reading time, and the L0–L2 Words screen and word card
+- Version 0.22.0; display modes, inline runs, the three language modes,
+  language order, IPA/pinyin, reading time, and the L0–L2 Words screen and word card
   are in the app code; latest pushes may be ahead of the deployed build shown in
   the Library tag.
 - 0.21.0 renames the product to **Linguet** with the description
@@ -503,14 +503,24 @@ the gate. CI checks out full history because the build number is the commit coun
   Library and chapter headings. Cosmetic; no behaviour changed. Device check on
   2026-11-20: the sheet's type reads consistently; it still scrolls slightly,
   accepted for now (see the known gap).
-- Pinyin shipped in 0.12.0 as the `Pinyin` row in the `Aa` sheet: `Off` by
-  default, `Above source` draws one muted line per annotated sentence from an
-  optional `data-pinyin` attribute on the `reader-src` span (`DATA-FORMAT.md`
-  §4). Paragraph mode joins a block's sentence pinyin with one space; the line
-  lives inside `.src`, so it hides with the source and follows `Order`.
-  Archives without the attribute are unaffected, so no re-import is needed for
-  them; an archive gains pinyin only when its producer emits the attribute.
-  Per-character ruby is not implemented.
+- 0.22.0 renames the pronunciation field to **IPA / Pinyin** everywhere: the
+  archive attribute is `data-ipa-pinyin` (legacy `data-pinyin` still read),
+  `Pair.ipaPinyin`, the setting `ipaPinyin` (legacy stored `pinyin` migrates
+  on load), the builder's `ipa_pinyin_field` / `stories[].ipa_pinyin`, and the
+  `Aa` row `IPA / Pinyin` with id `#settings-ipa-pinyin`. The line keeps a
+  dedicated sans stack because reading faces may lack pinyin tone marks and
+  IPA Extensions; the reading-font choice does not affect it. The builder
+  emits the new attribute, so rebuilding an older collection yields a new
+  `book.id`; the parser still reads `data-pinyin` from imports made before
+  this release.
+- Pinyin shipped in 0.12.0 as the (now renamed) `IPA / Pinyin` row in the `Aa`
+  sheet: `Off` by default, `Above source` draws one muted line per annotated
+  sentence from an optional `data-ipa-pinyin` attribute on the `reader-src`
+  span (`DATA-FORMAT.md` §4). Paragraph mode joins a block's IPA/pinyin with
+  one space; the line lives inside `.src`, so it hides with the source and
+  follows `Order`. Archives without the attribute are unaffected, so no
+  re-import is needed for them; an archive gains a line only when its producer
+  emits the attribute. Per-character ruby is not implemented.
 - 0.12.1 keeps a long library title inside its card (one-line ellipsis) and
   bounds the card buttons to 4.5–8rem, so the `Delete` button can no longer sit
   off-screen on an iPhone. Verified in Chromium at 390 and 900 px; re-check on
@@ -531,27 +541,30 @@ the gate. CI checks out full history because the build number is the commit coun
   took about a second to finish presenting — its shadow arrived late even
   after the filters were gone — and the first tap sometimes opened it and
   closed it again. The reader-facing result is one tap, no picker; the rows'
-  ids (`#settings-display`, `-languages`, `-order`, `-pinyin`, `-font`,
-  `-theme`) are unchanged, and `tests/e2e/sheet.ts` picks options by their
+  ids (`#settings-display`, `-languages`, `-order`, `-ipa-pinyin`, `-font`,
+  `-theme`) are unchanged except the pronunciation row renamed in 0.22.0, and
+  `tests/e2e/sheet.ts` picks options by their
   visible label. Verified in Chromium and WebKit (full suite); device check on
   2026-11-19 confirmed the controls are instant, at the cost of a sheet that
   now scrolls on a phone (see the known gap below).
 - The story toolchain is in place: `stories/sima-guang/` (the adapted
-  `司马光砸缸` story, 30 aligned zh/en sentences with pinyin, 13 glossary
+  `司马光砸缸` story, 30 aligned zh/en sentences with IPA/pinyin, 13 glossary
   entries, one illustration) builds with `npm run book -- stories/sima-guang`
   into a two-chapter ZIP (story + `词汇 · Vocabulary`, 45 pairs, 1 image).
-  Verified by importing that ZIP in Chromium: title pair, illustration, pinyin
-  above every sentence, the chapter sheet, and the two-column glossary all
-  render. Not device-verified. The prompt fields the builder relies on
-  (`p`, sentence pinyin) are documented in `stories/README.md`.
-- `stories/little-red-hen/` is the first non-Chinese collection: 54 en/fr
-  pairs, 11 paragraphs, 8 illustrations extracted from
-  `test_data/Fable Stories.epub` with `npm run epub-images`. The English is
-  the source and the French the translation, so `book.json` maps
-  `title_en`/`en` as source and `title_fr`/`fr` as target; the JSON's `ipa`
-  is not emitted because the format draws pronunciation above the source
-  only. The builder's default field names keep the Sima Guang output
-  unchanged.
+  Verified by importing that ZIP in Chromium: title pair, illustration,
+  IPA/pinyin above every sentence, the chapter sheet, and the two-column
+  glossary all render. Not device-verified. The prompt fields the builder
+  relies on (`p`, sentence `ipa_pinyin`) are documented in
+  `stories/README.md`.
+- `stories/little-red-hen/` is the first non-Chinese collection: 54 fr/en
+  pairs with IPA, 11 paragraphs, 8 illustrations extracted from
+  `test_data/Fable Stories.epub` with `npm run epub-images`. The French is the
+  source because the JSON carries its `ipa`; the English is the target even
+  though it is the historical original. `book.json` maps
+  `title_fr`/`fr` as source, `title_en`/`en` as target, and
+  `ipa_pinyin_field: "ipa"`. Rebuilding either collection after the attribute
+  rename is a new edition id; the reader still accepts the old
+  `data-pinyin` attribute.
 - The top bar offers `Chapters`, `Aa`, `Library`; the chapter list is a sheet
   (`chapters.spec.ts`), so the reading screen names no chapter and an in-text
   heading never appears twice. Shipped in 0.11.0.

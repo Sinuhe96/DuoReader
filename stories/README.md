@@ -27,7 +27,7 @@ npm run book -- stories/sima-guang
 | `target_lang` | BCP-47 tag on `reader-tgt` |
 | `source_field` | Story JSON property holding the source sentence; default `zh` |
 | `target_field` | Story JSON property holding the target sentence; default `en` |
-| `pinyin_field` | Story JSON property holding the pronunciation; default `pinyin` |
+| `ipa_pinyin_field` | Story JSON property holding the IPA/pinyin; default `ipa_pinyin` |
 | `title_source_field` | Story JSON property holding the source title; default `title_zh` |
 | `title_target_field` | Story JSON property holding the target title; default `title_en` |
 | `glossary_label` | Glossary chapter label; default `词汇 · Vocabulary` |
@@ -36,7 +36,7 @@ npm run book -- stories/sima-guang
 | `stories[]` | One chapter per story, in reading order |
 | `stories[].file` | Story JSON, relative to the collection |
 | `stories[].label` | Chapter label in the chapter sheet; defaults to the source title field; prefixed `1 · ` when the collection has several |
-| `stories[].pinyin` | Pinyin/IPA of the title pair (the model does not emit one) |
+| `stories[].ipa_pinyin` | IPA/pinyin of the title pair (the model does not emit one) |
 | `stories[].paragraphs` | Paragraph lengths in sentences, used when the story has no `p` |
 | `stories[].images[]` | Illustrations in reading order; each anchors to a paragraph boundary |
 | `stories[].images[].file` | Image, relative to the collection |
@@ -48,26 +48,30 @@ npm run book -- stories/sima-guang
 ```json
 {
   "title_zh": "…", "title_en": "…", "level": "HSK 2-3",
-  "sentences": [{ "id": 1, "zh": "…", "pinyin": "…", "en": "…", "p": 1 }],
-  "key_vocabulary": [{ "zh": "…", "pinyin": "…", "en": "…" }]
+  "sentences": [{ "id": 1, "zh": "…", "ipa_pinyin": "…", "en": "…", "p": 1 }],
+  "key_vocabulary": [{ "zh": "…", "ipa_pinyin": "…", "en": "…" }]
 }
 ```
 
-The field names are not fixed: `stories/little-red-hen/` keeps the model's
-French output verbatim and maps the original English as the source, so
-`book.json` sets `title_source_field: "title_en"`, `source_field: "en"`,
-`title_target_field: "title_fr"`, and `target_field: "fr"`. The JSON's `ipa`
-is French pronunciation, and the format draws pronunciation above the
-**source** only, so no `pinyin_field` is set and the English emits no
-pronunciation line.
+The field names are not fixed. The pronunciation-bearing side is the source,
+because the reader draws IPA/pinyin above the **source** only. For
+`stories/little-red-hen/` that is French: the model's `ipa` belongs to `fr`,
+so `book.json` keeps the JSON verbatim and sets `source_field: "fr"`,
+`target_field: "en"`, `title_source_field: "title_fr"`,
+`title_target_field: "title_en"`, and `ipa_pinyin_field: "ipa"`. The English
+is the historical original, but it has no pronunciation field and is the
+translation from the reader's point of view.
+
+`stories/sima-guang/` predates the `ipa_pinyin` name, so its JSON still says
+`pinyin`; `book.json` bridges that with `ipa_pinyin_field: "pinyin"`.
 
 Require from the model, on top of the base prompt (`test_data/Sima Guang.json`
 kept the first version):
 
 1. **`sentences[].p`** — 1-based paragraph number. Without it every sentence of
    a story becomes one paragraph, and paragraph mode shows one long block.
-2. **Sentence alignment 1-to-1** (already required) and **`pinyin` on every
-   sentence** — the reader draws it above the source (`DESIGN.md` §18).
+2. **Sentence alignment 1-to-1** (already required) and **`ipa_pinyin` on
+   every sentence** — the reader draws it above the source (`DESIGN.md` §18).
 
 Append this to the prompt, after the output-format block:
 
@@ -75,7 +79,7 @@ Append this to the prompt, after the output-format block:
 - Give every sentence a numbered paragraph: add "p": 1 for the first
   paragraph, 2 for the next, and so on. Sentences in the same paragraph
   share the same "p". Break at least every 6–10 sentences.
-- Keep "pinyin" on every sentence and every "key_vocabulary" entry.
+- Keep "ipa_pinyin" on every sentence and every "key_vocabulary" entry.
 - Do not mention images, files, chapters, or page numbers; the build owns
   those.
 ```
@@ -106,8 +110,8 @@ Mapping details worth knowing:
 - Offsets are cumulative inside the paragraph container with a **0-character
   gap for Chinese/Japanese** and a 1-character gap for spaced languages, which
   `blockParagraph` turns back into the exact source paragraph.
-- `data-pinyin` rides on `reader-src`; the glossary chapter does the same for
-  every vocabulary entry.
+- `data-ipa-pinyin` rides on `reader-src`; the glossary chapter does the same
+  for every vocabulary entry.
 - Each illustration is its own container (`<div class="illustration"><img …>`)
   between paragraph containers; an `<img>` inside a pair container would land
   after that container's pairs.
@@ -133,15 +137,15 @@ prints the `images[]` entries. Paragraph grouping and each
 text, so image placement cannot be derived from it.
 
 `stories/little-red-hen/` is the worked example: 8 illustrations extracted
-from *Fable Stories*, 11 paragraphs of 54 English/French sentence pairs (the
-English is the source because the French is the translation), and an
-11-entry `Vocabulary · Vocabulaire` chapter.
+from *Fable Stories*, 11 paragraphs of 54 French/English sentence pairs with
+IPA above the French, and an 11-entry `Vocabulaire · Vocabulary` chapter.
 
 ## Editions
 
 The book identity is the sha256 of `reader-master.epub`, so the builder pins a
 fixed ZIP mtime (`2026-01-01`) and a constant `created_at`: rebuilding unchanged
-input produces the same id. Any text or image change produces a **new edition** —
+input produces the same id. Any text, image, or producer-format change (such
+as the 0.22.0 `data-ipa-pinyin` rename) produces a **new edition** —
 the library imports it as a separate book and the old reading position does not
 carry over (`DESIGN.md` §19 rule 4). Add the stories first, then publish.
 
@@ -154,5 +158,5 @@ npm test                               # builder contract in tests/bepub-builder
 
 Import the ZIP on a device (or in Chromium through `npm run test:e2e`'s
 server); check the chapter sheet lists every story plus the glossary, each
-illustration is where its `images[].after_paragraph` says, and pinyin appears
-above the source with `Pinyin: Above source`.
+illustration is where its `images[].after_paragraph` says, and IPA/pinyin
+appears above the source with `IPA / Pinyin: Above source`.

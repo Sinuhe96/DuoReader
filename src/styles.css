@@ -1081,10 +1081,11 @@ html[data-display='paragraph'] .topbar-inner {
   font-size: 0.9em;
 }
 
-/* Romanization above the source line; muted so the characters stay primary.
-   Its own sans stack because many reading faces lack ǔ/ǐ (U+01D0, U+01D4)
-   and fall back to a base letter plus a detached caron. */
-.pinyin {
+/* IPA or pinyin above the source line; muted so the characters stay primary.
+   Its own sans stack because many reading faces lack ǔ/ǐ (U+01D0, U+01D4),
+   IPA Extensions, and combining marks, and fall back to a base letter plus a
+   detached accent. */
+.ipa-pinyin {
   display: block;
   margin: 0 0 0.1rem;
   color: var(--muted);

@@ -314,7 +314,7 @@ describe('library storage', () => {
       displayMode: 'paragraph',
       languages: 'target',
       languageOrder: 'target-first',
-      pinyin: 'sentence',
+      ipaPinyin: 'sentence',
     });
     expect(await library.loadSettings()).toEqual({
       fontSize: 22,
@@ -324,7 +324,7 @@ describe('library storage', () => {
       displayMode: 'paragraph',
       languages: 'target',
       languageOrder: 'target-first',
-      pinyin: 'sentence',
+      ipaPinyin: 'sentence',
     });
   });
 
@@ -556,7 +556,7 @@ describe('library storage', () => {
       displayMode: 'sentence',
       languages: 'both',
       languageOrder: 'source-first',
-      pinyin: 'off',
+      ipaPinyin: 'off',
     });
     expect(await library.listChapterAnnotations('legacy', 0)).toEqual([]);
   });

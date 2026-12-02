@@ -112,13 +112,14 @@ export function blockParagraph(block: PairsBlock): Paragraph {
 }
 
 /**
- * One line of pinyin for a paragraph block. Pinyin is stored per sentence, so
- * a paragraph joins the parts with a single space and skips untranslated ones.
+ * One line of IPA or pinyin for a paragraph block. It is stored per sentence,
+ * so a paragraph joins the parts with a single space and skips unannotated
+ * ones.
  */
-export function paragraphPinyin(block: PairsBlock): string {
+export function paragraphIpaPinyin(block: PairsBlock): string {
   const parts: string[] = [];
   for (const pair of block.pairs) {
-    if (pair.pinyin) parts.push(pair.pinyin);
+    if (pair.ipaPinyin) parts.push(pair.ipaPinyin);
   }
   return parts.join(' ');
 }

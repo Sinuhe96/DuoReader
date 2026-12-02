@@ -1,20 +1,21 @@
 {
-  "title": "The Little Red Hen",
-  "author": "Traditional tale · Graded reader",
-  "source_lang": "en",
-  "target_lang": "fr",
-  "source_field": "en",
-  "target_field": "fr",
-  "title_source_field": "title_en",
-  "title_target_field": "title_fr",
-  "glossary_label": "Vocabulary · Vocabulaire",
-  "glossary_title": "Vocabulary",
-  "glossary_target": "Vocabulaire",
+  "title": "La petite poule rousse",
+  "author": "Conte traditionnel · Graded reader",
+  "source_lang": "fr",
+  "target_lang": "en",
+  "source_field": "fr",
+  "target_field": "en",
+  "ipa_pinyin_field": "ipa",
+  "title_source_field": "title_fr",
+  "title_target_field": "title_en",
+  "glossary_label": "Vocabulaire · Vocabulary",
+  "glossary_title": "Vocabulaire",
+  "glossary_target": "Vocabulary",
   "created_at": "2026-01-01T00:00:00+00:00",
   "stories": [
     {
       "file": "little-red-hen.json",
-      "label": "The Little Red Hen",
+      "label": "La petite poule rousse",
       "paragraphs": [5, 5, 8, 4, 3, 5, 3, 5, 5, 4, 7],
       "images": [
         {

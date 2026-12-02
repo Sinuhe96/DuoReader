@@ -18,7 +18,7 @@ describe('reader settings', () => {
       displayMode: 'sentence',
       languages: 'both',
       languageOrder: 'source-first',
-      pinyin: 'off',
+      ipaPinyin: 'off',
     });
     expect(normalizeSettings({ fontSize: 15.4, lineHeight: 1.24, theme: 'sepia' })).toEqual({
       fontSize: 16,
@@ -28,7 +28,7 @@ describe('reader settings', () => {
       displayMode: 'sentence',
       languages: 'both',
       languageOrder: 'source-first',
-      pinyin: 'off',
+      ipaPinyin: 'off',
     });
   });
 
@@ -41,7 +41,7 @@ describe('reader settings', () => {
       displayMode: 'sentence',
       languages: 'both',
       languageOrder: 'source-first',
-      pinyin: 'off',
+      ipaPinyin: 'off',
     });
   });
 
@@ -96,10 +96,12 @@ describe('reader settings', () => {
     );
   });
 
-  it('defaults pinyin off and keeps a known mode', () => {
-    expect(normalizeSettings({}).pinyin).toBe('off');
-    expect(normalizeSettings({ pinyin: 'sentence' }).pinyin).toBe('sentence');
-    expect(normalizeSettings({ pinyin: 'ruby' }).pinyin).toBe('off');
-    expect(normalizeSettings({ pinyin: true }).pinyin).toBe('off');
+  it('defaults IPA/pinyin off, keeps a known mode, and migrates the old key', () => {
+    expect(normalizeSettings({}).ipaPinyin).toBe('off');
+    expect(normalizeSettings({ ipaPinyin: 'sentence' }).ipaPinyin).toBe('sentence');
+    expect(normalizeSettings({ ipaPinyin: 'ruby' }).ipaPinyin).toBe('off');
+    expect(normalizeSettings({ ipaPinyin: true }).ipaPinyin).toBe('off');
+    expect(normalizeSettings({ pinyin: 'sentence' }).ipaPinyin).toBe('sentence');
+    expect(normalizeSettings({ pinyin: 'ruby' }).ipaPinyin).toBe('off');
   });
 });

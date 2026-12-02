@@ -4,7 +4,7 @@ import { BUILD_INFO, formatBuildTag } from './build-info';
 import { fontStack, READER_FONTS } from './reader/fonts';
 import { markTextRange } from './reader/marks';
 import { parseBePubZip } from './reader/parse';
-import { blockParagraph, paragraphPinyin, type PairRange } from './reader/paragraph';
+import { blockParagraph, paragraphIpaPinyin, type PairRange } from './reader/paragraph';
 import { chapterForPair, firstPairId, progressAt, textPairId } from './reader/position';
 import {
   formatReadingTime,
@@ -24,10 +24,10 @@ import {
 import {
   DEFAULT_SETTINGS,
   DISPLAY_MODES,
+  IPA_PINYIN_MODES,
   LANGUAGE_MODES,
   LANGUAGE_ORDERS,
   normalizeSettings,
-  PINYIN_MODES,
   resolveTheme,
   THEMES,
   THEME_COLORS,
@@ -370,13 +370,13 @@ function openSettings(): void {
     },
   });
 
-  const pinyinRow = choiceRow({
-    id: 'settings-pinyin',
-    label: 'Pinyin',
-    options: PINYIN_MODES,
-    current: settings.pinyin,
+  const ipaPinyinRow = choiceRow({
+    id: 'settings-ipa-pinyin',
+    label: 'IPA / Pinyin',
+    options: IPA_PINYIN_MODES,
+    current: settings.ipaPinyin,
     apply: (id) => {
-      updateSettings({ pinyin: id });
+      updateSettings({ ipaPinyin: id });
       rerenderReader();
       void flushSettings();
     },
@@ -407,7 +407,7 @@ function openSettings(): void {
 
   const mainPanel = document.createElement('section');
   mainPanel.className = 'sheet-panel';
-  mainPanel.append(heading, displayRow, languagesRow, orderRow, pinyinRow, fontRow);
+  mainPanel.append(heading, displayRow, languagesRow, orderRow, ipaPinyinRow, fontRow);
 
   const fontPanel = document.createElement('section');
   fontPanel.className = 'sheet-panel';
@@ -1769,15 +1769,21 @@ function languageParagraph(lang: string, className: 'src' | 'tgt'): HTMLParagrap
 }
 
 /**
- * Pinyin rides inside the source paragraph, so language order, the language
- * mode, and the paragraph grid all treat it as part of the source line.
+ * IPA or pinyin rides inside the source paragraph, so language order, the
+ * language mode, and the paragraph grid all treat it as part of the source
+ * line. Pinyin is a Chinese romanization (`zh-Latn`); IPA is language-neutral,
+ * so it gets `und-Latn` and the browser chooses a face that covers it.
  */
-function appendPinyin(source: HTMLElement, pinyin: string | undefined): void {
-  if (settings.pinyin !== 'sentence' || !pinyin) return;
+function appendIpaPinyin(
+  source: HTMLElement,
+  value: string | undefined,
+  sourceLang: string,
+): void {
+  if (settings.ipaPinyin !== 'sentence' || !value) return;
   const element = document.createElement('span');
-  element.className = 'pinyin';
-  element.lang = 'zh-Latn';
-  element.textContent = pinyin;
+  element.className = 'ipa-pinyin';
+  element.lang = /^zh/i.test(sourceLang) ? 'zh-Latn' : 'und-Latn';
+  element.textContent = value;
   source.prepend(element);
 }
 
@@ -1906,8 +1912,8 @@ function paintParagraphMarks(
 
 /**
  * A caret at the tap point, as a DOM-text offset inside one line. WebKit calls
- * the first API, Gecko the second; both ignore the pinyin line, which is not
- * part of any pair's sentence.
+ * the first API, Gecko the second; both ignore the IPA/pinyin line, which is
+ * not part of any pair's sentence.
  */
 function caretOffset(line: HTMLElement, x: number, y: number): number | null {
   const fallback = document as Document & {
@@ -1931,13 +1937,13 @@ function caretOffset(line: HTMLElement, x: number, y: number): number | null {
   }
   if (!node || node.nodeType !== Node.TEXT_NODE) return null;
   const text = node as Text;
-  if (!line.contains(text) || text.parentElement?.closest('.pinyin')) return null;
+  if (!line.contains(text) || text.parentElement?.closest('.ipa-pinyin')) return null;
 
   let total = 0;
   const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
   for (let current = walker.nextNode(); current; current = walker.nextNode()) {
     const candidate = current as Text;
-    if (candidate.parentElement?.closest('.pinyin')) continue;
+    if (candidate.parentElement?.closest('.ipa-pinyin')) continue;
     if (candidate === text) return total + offset;
     total += candidate.data.length;
   }
@@ -2052,7 +2058,7 @@ function handleReaderTap(event: MouseEvent, reader: HTMLElement): void {
   }
   if (!book || !chapter) return;
   const target = event.target instanceof Element ? event.target : null;
-  if (!target || target.closest('.pinyin')) return;
+  if (!target || target.closest('.ipa-pinyin')) return;
   const line = target.closest<HTMLElement>('.src, .tgt, .text-only');
   if (!line || !reader.contains(line)) return;
   const passage = line.classList.contains('text-only');
@@ -2453,7 +2459,7 @@ async function openLearning(
     glossLabel.textContent = 'Book gloss';
     const glossValue = document.createElement('span');
     const parts: string[] = [];
-    if (gloss.pinyin) parts.push(gloss.pinyin);
+    if (gloss.ipaPinyin) parts.push(gloss.ipaPinyin);
     if (gloss.lemma && gloss.lemma !== current.text) parts.push(gloss.lemma);
     parts.push(gloss.gloss);
     glossValue.textContent = parts.join(' · ');
@@ -2995,7 +3001,7 @@ function renderReader(options: { eagerImages?: boolean } = {}): void {
         const derived = blockParagraph(block);
         const source = languageParagraph(book.sourceLang, 'src');
         appendRuns(source, derived.source, '');
-        appendPinyin(source, paragraphPinyin(block));
+        appendIpaPinyin(source, paragraphIpaPinyin(block), book.sourceLang);
         let target: HTMLElement | null = null;
         if (derived.target.length > 0) {
           target = languageParagraph(book.targetLang, 'tgt');
@@ -3018,7 +3024,7 @@ function renderReader(options: { eagerImages?: boolean } = {}): void {
 
           const source = languageParagraph(book.sourceLang, 'src');
           appendRuns(source, pair.sourceRuns, pair.source);
-          appendPinyin(source, pair.pinyin);
+          appendIpaPinyin(source, pair.ipaPinyin, book.sourceLang);
           let target: HTMLElement | null = null;
           if (pair.target) {
             target = languageParagraph(book.targetLang, 'tgt');

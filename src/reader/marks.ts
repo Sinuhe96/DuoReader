@@ -1,8 +1,8 @@
 /**
  * Marks are built from text nodes, never `innerHTML`: the reader's text stays
  * the archive's text, and a mark only splits a node and wraps the slice.
- * Offsets are DOM-text offsets (a `<br>` contributes nothing); the pinyin line
- * is skipped, so it is never marked when its sentence is.
+ * Offsets are DOM-text offsets (a `<br>` contributes nothing); the IPA/pinyin
+ * line is skipped, so it is never marked when its sentence is.
  */
 
 function textNodes(line: HTMLElement): Text[] {
@@ -10,7 +10,7 @@ function textNodes(line: HTMLElement): Text[] {
   const nodes: Text[] = [];
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const text = node as Text;
-    if (!text.parentElement?.closest('.pinyin')) nodes.push(text);
+    if (!text.parentElement?.closest('.ipa-pinyin')) nodes.push(text);
   }
   return nodes;
 }

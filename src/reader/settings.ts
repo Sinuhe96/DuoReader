@@ -1,9 +1,9 @@
 import { DEFAULT_FONT_ID, normalizeFontId } from './fonts';
 import type {
   DisplayMode,
+  IpaPinyinMode,
   LanguageOrder,
   LanguagesMode,
-  PinyinMode,
   ReaderPalette,
   ReaderSettings,
   ReaderTheme,
@@ -22,7 +22,7 @@ export const DEFAULT_SETTINGS: ReaderSettings = {
   displayMode: 'sentence',
   languages: 'both',
   languageOrder: 'source-first',
-  pinyin: 'off',
+  ipaPinyin: 'off',
 };
 
 export const THEME_COLORS: Record<ReaderPalette, string> = {
@@ -54,7 +54,7 @@ export const LANGUAGE_MODES: { id: LanguagesMode; label: string }[] = [
   { id: 'target', label: 'Translation only' },
 ];
 
-export const PINYIN_MODES: { id: PinyinMode; label: string }[] = [
+export const IPA_PINYIN_MODES: { id: IpaPinyinMode; label: string }[] = [
   { id: 'off', label: 'Off' },
   { id: 'sentence', label: 'Above source' },
 ];
@@ -80,7 +80,7 @@ function isLanguagesMode(value: unknown): value is LanguagesMode {
   return value === 'both' || value === 'source' || value === 'target';
 }
 
-function isPinyinMode(value: unknown): value is PinyinMode {
+function isIpaPinyinMode(value: unknown): value is IpaPinyinMode {
   return value === 'off' || value === 'sentence';
 }
 
@@ -96,7 +96,8 @@ export function normalizeSettings(value: unknown): ReaderSettings {
   if (!value || typeof value !== 'object') return { ...DEFAULT_SETTINGS };
   const raw = value as Partial<ReaderSettings>;
   // 0.8.0 stored `translation: boolean`; it migrates onto the three-state mode.
-  const legacy = raw as { translation?: unknown };
+  // Before 0.22.0 the pronunciation mode was stored as `pinyin`.
+  const legacy = raw as { translation?: unknown; pinyin?: unknown };
 
   const fontSize = finiteNumber(raw.fontSize);
   const lineHeight = finiteNumber(raw.lineHeight);
@@ -121,6 +122,10 @@ export function normalizeSettings(value: unknown): ReaderSettings {
     languageOrder: isLanguageOrder(raw.languageOrder)
       ? raw.languageOrder
       : DEFAULT_SETTINGS.languageOrder,
-    pinyin: isPinyinMode(raw.pinyin) ? raw.pinyin : DEFAULT_SETTINGS.pinyin,
+    ipaPinyin: isIpaPinyinMode(raw.ipaPinyin)
+      ? raw.ipaPinyin
+      : isIpaPinyinMode(legacy.pinyin)
+        ? legacy.pinyin
+        : DEFAULT_SETTINGS.ipaPinyin,
   };
 }

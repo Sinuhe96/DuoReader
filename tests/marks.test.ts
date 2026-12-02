@@ -48,11 +48,11 @@ describe('markTextRange', () => {
     expect(element.textContent).toBe('abcdef');
   });
 
-  it('never marks the pinyin line', () => {
-    const element = line('<span class="pinyin">Hěn jiǔ</span>很久以前');
+  it('never marks the IPA/pinyin line', () => {
+    const element = line('<span class="ipa-pinyin">Hěn jiǔ</span>很久以前');
     markTextRange(element, 0, 4, 'reader-mark');
 
-    expect(element.querySelector('.pinyin')?.querySelector('mark')).toBeNull();
+    expect(element.querySelector('.ipa-pinyin')?.querySelector('mark')).toBeNull();
     expect(element.querySelector('mark')?.textContent).toBe('很久以前');
   });
 

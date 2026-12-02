@@ -141,7 +141,7 @@ A translation pipeline can ship key-vocabulary glosses with a book. They are
 and exports — and importing a book is not a user action. The archive carries
 them as `glossary.json` inside `reader-master.epub`, listed in the OPF and not
 in the spine, so they are covered by the `book.id` hash: changing a gloss is a
-new edition, exactly like changing pinyin.
+new edition, exactly like changing an IPA/pinyin line.
 
 ```ts
 interface BookGloss {
@@ -153,7 +153,7 @@ interface BookGloss {
   term: string;               // surface form at that occurrence
   lemma?: string;             // headword to teach
   pos?: string;
-  pinyin?: string;            // source-side romanization, when the producer has it
+  ipaPinyin?: string;         // source-side IPA/pinyin, when the producer has it
   gloss: string;              // the LLM's meaning, shown verbatim
 }
 ```
@@ -247,7 +247,7 @@ our sheet.
   are never taps.
 - Map the point with `caretRangeFromPoint` (`caretPositionFromPoint` fallback) to
   a text node and a character offset, then add the lengths of the preceding text
-  nodes in the same `.src`/`.tgt` line. The `.pinyin` span is skipped. A `<br>`
+  nodes in the same `.src`/`.tgt` line. The `.ipa-pinyin` span is skipped. A `<br>`
   contributes no DOM character; `pairTextMap` walks the pair's runs and lets a
   break consume the producer's space when the pair string carries one, so a
   word's stored offsets are always pair coordinates.
@@ -330,7 +330,7 @@ apart from Export the list is read-only.
   splits differently need producer offsets. `glossAt` in
   `src/reader/words.ts` implements it.
 - The sheet shows the gloss under the word, muted and labelled `Book gloss`,
-  with the lemma and pinyin when the producer supplied them. It stays read-only
+  with the lemma and IPA/pinyin when the producer supplied them. It stays read-only
   after the word is saved: editing the record never writes back to the edition.
 - `Save` copies the gloss into `entry`, the tapped surface into `surface`, the
   pair and both sentences into the record, and sets `glossSource: 'book'` and
@@ -775,7 +775,7 @@ graded-reader case without pretending the user confirmed 300 LLM entries.
 | Re-import changes ids | Store text with every annotation; skip and count unmatched marks |
 | Annotation growth against the 5 MB budget | Offsets and short notes are small; measure at L0 |
 | An LLM glossary is wrong, stale, or misaligned | Shown as read-only reference with `Book gloss` provenance; a tap is the review; `glossSource` lets an export exclude unreviewed entries |
-| A glossary re-import creates a new edition id | Expected: glosses are hashed with the book like pinyin; saved vocabulary keeps the old `bookId` and survives, gloss references do not |
+| A glossary re-import creates a new edition id | Expected: glosses are hashed with the book like its pronunciation lines; saved vocabulary keeps the old `bookId` and survives, gloss references do not |
 | iOS Look Up missing because no dictionary is installed | The sheet names the requirement; install German and English dictionaries in iOS Settings |
 | External lookup URL changes or blocks the word | One constant, URL-encoded word only, no other data sent |
 | A wrong lemma or POS merge teaches the wrong headword | Base forms are candidates; `lemmaSource` recorded; never merge across POS; the user can edit |
