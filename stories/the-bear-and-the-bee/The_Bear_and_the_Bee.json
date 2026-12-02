@@ -1,0 +1,246 @@
+{
+"title_es": "El señor Oso y la abeja",
+"title_en": "The Bear and the Bee",
+"level": "CEFR A1-A2",
+"variety": "es-ES",
+"sentences": [
+{
+"id": 1,
+"es": "Todo el mundo sabe que a los osos les encanta la miel.",
+"en": "Everybody knows that bears love honey."
+},
+{
+"id": 2,
+"es": "Un día, el señor Oso mira en su armario y no encuentra miel.",
+"en": "One day, Mr. Bear looks in his cupboard and does not find any honey."
+},
+{
+"id": 3,
+"es": "«¡Ay, no! ¡No hay miel!», dice el señor Oso.",
+"en": "“Oh no! There is no honey!” says Mr. Bear."
+},
+{
+"id": 4,
+"es": "Así que va al bosque para buscar un poco.",
+"en": "So he goes into the forest to look for some."
+},
+{
+"id": 5,
+"es": "Ve una colmena en un árbol y huele la miel.",
+"en": "He sees a beehive in a tree and smells the honey."
+},
+{
+"id": 6,
+"es": "«¡Mmm, miel!», dice con alegría.",
+"en": "“Mmmm, honey!” he says happily."
+},
+{
+"id": 7,
+"es": "Mete la pata en la colmena y suena un fuerte zumbido.",
+"en": "He sticks his paw into the beehive and a loud buzzing sounds."
+},
+{
+"id": 8,
+"es": "De repente, sale una abeja volando.",
+"en": "Suddenly, a bee flies out."
+},
+{
+"id": 9,
+"es": "«¡Oye, oso! ¡Vete de aquí!», dice la abeja.",
+"en": "“Hey, bear! Go away from here!” says the bee."
+},
+{
+"id": 10,
+"es": "«¡Esta miel no es tuya!».",
+"en": "“This honey is not yours!”"
+},
+{
+"id": 11,
+"es": "El señor Oso está muy molesto.",
+"en": "Mr. Bear is very annoyed."
+},
+{
+"id": 12,
+"es": "«Yo soy más grande que tú», responde el oso.",
+"en": "“I am bigger than you,” replies the bear."
+},
+{
+"id": 13,
+"es": "«Y también soy más fuerte que tú».",
+"en": "“And I am also stronger than you.”"
+},
+{
+"id": 14,
+"es": "«¡Puedo hacer lo que quiero, así que vete ahora mismo!».",
+"en": "“I can do what I want, so leave right now!”"
+},
+{
+"id": 15,
+"es": "El señor Oso mete otra vez la pata en la colmena.",
+"en": "Mr. Bear sticks his paw into the beehive again."
+},
+{
+"id": 16,
+"es": "¡Ay! ¡La abeja le pica justo en la nariz!",
+"en": "Ouch! The bee stings him right on the nose!"
+},
+{
+"id": 17,
+"es": "«¡Mi nariz! ¡Mi nariz! ¡Estoy muy enfadado!», gruñe el señor Oso.",
+"en": "“My nose! My nose! I am very angry!” growls Mr. Bear."
+},
+{
+"id": 18,
+"es": "Encuentra un palo grande e intenta golpear a la abeja.",
+"en": "He finds a big stick and tries to hit the bee."
+},
+{
+"id": 19,
+"es": "Mueve el palo muchas veces, pero la abeja es demasiado rápida.",
+"en": "He swings the stick many times, but the bee is too fast."
+},
+{
+"id": 20,
+"es": "El señor Oso se enfada cada vez más.",
+"en": "Mr. Bear gets angrier and angrier."
+},
+{
+"id": 21,
+"es": "«¡Grrr! ¡Te voy a aplastar! ¡Ven aquí!».",
+"en": "“Grrr! I am going to squash you! Come here!”"
+},
+{
+"id": 22,
+"es": "La abeja vuela otra vez dentro de la colmena.",
+"en": "The bee flies back inside the beehive."
+},
+{
+"id": 23,
+"es": "«¡Ajá! ¡Ahora estás atrapada!», grita el señor Oso.",
+"en": "“Aha! Now you are trapped!” yells Mr. Bear."
+},
+{
+"id": 24,
+"es": "Golpea la colmena con el palo y la rompe en pedazos.",
+"en": "He hits the beehive with the stick and smashes it to pieces."
+},
+{
+"id": 25,
+"es": "Entonces oye un sonido extraño que es cada vez más fuerte.",
+"en": "Then he hears a strange sound that gets louder and louder."
+},
+{
+"id": 26,
+"es": "Miles de abejas salen de la colmena rota.",
+"en": "Thousands of bees fly out of the broken beehive."
+},
+{
+"id": 27,
+"es": "Vuelan alrededor de la cabeza del señor Oso y le pican en la oreja.",
+"en": "They fly around Mr. Bear’s head and sting him on the ear."
+},
+{
+"id": 28,
+"es": "Después le pican en el codo.",
+"en": "Then they sting him on the elbow."
+},
+{
+"id": 29,
+"es": "Persiguen al señor Oso por todo el bosque.",
+"en": "They chase Mr. Bear all through the forest."
+},
+{
+"id": 30,
+"es": "Le pican en los brazos, las piernas, las manos y sobre todo en la nariz.",
+"en": "They sting him on the arms, the legs, the hands, and especially on the nose."
+},
+{
+"id": 31,
+"es": "El señor Oso corre hasta su casa y cierra la puerta de golpe.",
+"en": "Mr. Bear runs all the way home and slams the door shut."
+},
+{
+"id": 32,
+"es": "Entonces oye una voz detrás de él.",
+"en": "Then he hears a voice behind him."
+},
+{
+"id": 33,
+"es": "Es la señora Osa.",
+"en": "It is Mrs. Bear."
+},
+{
+"id": 34,
+"es": "«Lo has hecho otra vez, ¿verdad?», dice ella.",
+"en": "“You have done it again, haven’t you?” she says."
+},
+{
+"id": 35,
+"es": "«Has perdido la paciencia».",
+"en": "“You have lost your temper.”"
+},
+{
+"id": 36,
+"es": "«Sí», responde él mientras llora y cuenta sus picaduras.",
+"en": "“Yes,” he replies while he cries and counts his stings."
+},
+{
+"id": 37,
+"es": "«Aquí tienes la medicina para las picaduras», dice la señora Osa.",
+"en": "“Here is the medicine for the stings,” says Mrs. Bear."
+},
+{
+"id": 38,
+"es": "«Además, tenemos miel en el armario, detrás de la harina».",
+"en": "“Also, we have honey in the cupboard, behind the flour.”"
+},
+{
+"id": 39,
+"es": "La ira ciega los ojos y causa problemas mayores.",
+"en": "Anger blinds the eyes and causes bigger problems."
+}
+],
+"key_vocabulary": [
+{
+"es": "la miel",
+"en": "honey"
+},
+{
+"es": "el armario",
+"en": "cupboard, cabinet"
+},
+{
+"es": "la colmena",
+"en": "beehive"
+},
+{
+"es": "la pata",
+"en": "paw, animal leg"
+},
+{
+"es": "la abeja",
+"en": "bee"
+},
+{
+"es": "picar",
+"en": "to sting (an insect)"
+},
+{
+"es": "enfadado",
+"en": "angry, mad",
+"note": "feminine: enfadada"
+},
+{
+"es": "el palo",
+"en": "stick"
+},
+{
+"es": "la picadura",
+"en": "sting, bite"
+},
+{
+"es": "la harina",
+"en": "flour"
+}
+]
+}

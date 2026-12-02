@@ -1,0 +1,64 @@
+{
+  "title": "El señor Oso y la abeja",
+  "author": "Cuento tradicional · Graded reader",
+  "source_lang": "es",
+  "target_lang": "en",
+  "source_field": "es",
+  "target_field": "en",
+  "ipa_pinyin_field": "ipa",
+  "title_source_field": "title_es",
+  "title_target_field": "title_en",
+  "glossary_label": "Vocabulario · Vocabulary",
+  "glossary_title": "Vocabulario",
+  "glossary_target": "Vocabulary",
+  "created_at": "2026-01-01T00:00:00+00:00",
+  "stories": [
+    {
+      "file": "The_Bear_and_the_Bee.json",
+      "label": "El señor Oso y la abeja",
+      "paragraphs": [2, 2, 2, 4, 4, 2, 5, 3, 2, 4, 8, 1],
+      "images": [
+        {
+          "file": "images/0015_beebear01.jpg",
+          "alt": "Mr. Bear looks into an empty cupboard",
+          "after_paragraph": 1
+        },
+        {
+          "file": "images/0016_beebear02.jpg",
+          "alt": "Mr. Bear reaches into the beehive while a bee flies out",
+          "after_paragraph": 4
+        },
+        {
+          "file": "images/0017_beebear03.jpg",
+          "alt": "The bee stings Mr. Bear on the nose",
+          "after_paragraph": 6
+        },
+        {
+          "file": "images/0018_beebear04.jpg",
+          "alt": "An angry Mr. Bear holds a stick while bees buzz around him",
+          "after_paragraph": 7
+        },
+        {
+          "file": "images/0019_beebear05.jpg",
+          "alt": "The broken beehive lies in pieces on the ground",
+          "after_paragraph": 8
+        },
+        {
+          "file": "images/0020_beebear06.jpg",
+          "alt": "A swarm of bees rises from the broken beehive",
+          "after_paragraph": 9
+        },
+        {
+          "file": "images/0021_beebear07.jpg",
+          "alt": "Mr. Bear runs through the forest away from the bees",
+          "after_paragraph": 10
+        },
+        {
+          "file": "images/0022_beebear08.jpg",
+          "alt": "Mrs. Bear holds sting medicine beside the cupboard",
+          "after_paragraph": 11
+        }
+      ]
+    }
+  ]
+}

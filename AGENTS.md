@@ -578,6 +578,13 @@ the gate. CI checks out full history because the build number is the commit coun
   Imported in Chromium at 390×844: title pair, 29 IPA lines above the French,
   all six images at their anchors, the chapter sheet, and the glossary render;
   the IPA span is `lang="fr-fonipa"`. Not device-verified.
+- `stories/the-bear-and-the-bee/` is the first Spanish/English collection:
+  39 pairs in 12 paragraphs, 8 illustrations from *Fable Stories*, and a
+  10-entry `Vocabulario · Vocabulary` chapter (51 pairs total,
+  `book-3774d91a0110`). The model JSON has no pronunciation field, so no
+  IPA/pinyin line is emitted. Imported in Chromium at 390×844: title pair, all
+  eight images at their anchors, both chapters, and the glossary render. Not
+  device-verified.
 - The top bar offers `Chapters`, `Aa`, `Library`; the chapter list is a sheet
   (`chapters.spec.ts`), so the reading screen names no chapter and an in-text
   heading never appears twice. Shipped in 0.11.0.

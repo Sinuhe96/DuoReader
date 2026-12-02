@@ -17,6 +17,11 @@ Build (writes `out/books/<dir>.zip`, gitignored):
 npm run book -- stories/sima-guang
 ```
 
+`book.json` is required. The command does not scaffold a collection, so a
+directory holding only the story JSON fails with `ENOENT … book.json`. Copy the
+story JSON verbatim, extract its images, and write `book.json` (fields below)
+before building.
+
 ## `book.json`
 
 | Field | Meaning |
@@ -147,6 +152,11 @@ IPA above the French, and an 11-entry `Vocabulaire · Vocabulary` chapter.
 6 illustrations from the same EPUB, 9 paragraphs of 29 French/English pairs
 with IPA, and an 11-entry glossary. It is the regression case for the commands
 above.
+
+`stories/the-bear-and-the-bee/` is the Spanish/English case: 39 pairs in 12
+paragraphs and 8 illustrations from *Fable Stories*. Its model JSON has no
+pronunciation field, so the book has no IPA/pinyin line even when the setting
+is on.
 
 ## Editions
 
