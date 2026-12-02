@@ -4,7 +4,7 @@ import { BUILD_INFO, formatBuildTag } from './build-info';
 import { fontStack, READER_FONTS } from './reader/fonts';
 import { markTextRange } from './reader/marks';
 import { parseBePubZip } from './reader/parse';
-import { blockParagraph, paragraphIpaPinyin, type PairRange } from './reader/paragraph';
+import { blockParagraph, ipaPinyinLang, paragraphIpaPinyin, type PairRange } from './reader/paragraph';
 import { chapterForPair, firstPairId, progressAt, textPairId } from './reader/position';
 import {
   formatReadingTime,
@@ -1771,8 +1771,8 @@ function languageParagraph(lang: string, className: 'src' | 'tgt'): HTMLParagrap
 /**
  * IPA or pinyin rides inside the source paragraph, so language order, the
  * language mode, and the paragraph grid all treat it as part of the source
- * line. Pinyin is a Chinese romanization (`zh-Latn`); IPA is language-neutral,
- * so it gets `und-Latn` and the browser chooses a face that covers it.
+ * line. Pinyin is a Chinese romanization (`zh-Latn`); IPA carries the
+ * registered `fonipa` variant of the source language (`fr-fonipa`).
  */
 function appendIpaPinyin(
   source: HTMLElement,
@@ -1782,7 +1782,7 @@ function appendIpaPinyin(
   if (settings.ipaPinyin !== 'sentence' || !value) return;
   const element = document.createElement('span');
   element.className = 'ipa-pinyin';
-  element.lang = /^zh/i.test(sourceLang) ? 'zh-Latn' : 'und-Latn';
+  element.lang = ipaPinyinLang(sourceLang);
   element.textContent = value;
   source.prepend(element);
 }

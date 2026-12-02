@@ -271,6 +271,24 @@ export function makePinyinZip(): Uint8Array {
   return bookArchive('Pinyin Probe', chapter, 'zh-Hans');
 }
 
+/** A French source whose pronunciation is IPA, not pinyin. */
+export function makeFrenchIpaZip(): Uint8Array {
+  const chapter = `<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="fr">
+  <head><title>IPA</title></head>
+  <body>
+    <div class="standard_oe">
+      <span class="reader-pair" data-pair-id="30:0:18" data-bid="30" data-start="0" data-end="18">
+        <span class="reader-src" lang="fr" data-ipa-pinyin="œ̃ ʒuʁ tʁɛ ʃo">Un jour très chaud</span>
+        <span class="reader-tgt" lang="en">One very hot day</span>
+      </span>
+    </div>
+  </body>
+</html>`;
+
+  return bookArchive('IPA Probe', chapter, 'fr');
+}
+
 /**
  * A book whose pairs are given, for word capture and the Words screen. Target
  * language is English, so a Vietnamese source book still exercises a

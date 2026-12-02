@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blockParagraph, paragraphIpaPinyin } from '../src/reader/paragraph';
+import { blockParagraph, ipaPinyinLang, paragraphIpaPinyin } from '../src/reader/paragraph';
 import type { Block, InlineRun, Pair } from '../src/reader/types';
 
 type PairsBlock = Extract<Block, { type: 'pairs' }>;
@@ -180,5 +180,18 @@ describe('paragraphIpaPinyin', () => {
     ).toBe('Tā jiào');
 
     expect(paragraphIpaPinyin(block([pair({ id: '3:0:1', source: '水' })]))).toBe('');
+  });
+});
+
+describe('ipaPinyinLang', () => {
+  it('tags pinyin as Chinese written in Latin script', () => {
+    expect(ipaPinyinLang('zh')).toBe('zh-Latn');
+    expect(ipaPinyinLang('zh-Hans')).toBe('zh-Latn');
+  });
+
+  it('tags IPA with the registered fonipa variant', () => {
+    expect(ipaPinyinLang('fr')).toBe('fr-fonipa');
+    expect(ipaPinyinLang('en-GB')).toBe('en-GB-fonipa');
+    expect(ipaPinyinLang('')).toBe('und-fonipa');
   });
 });

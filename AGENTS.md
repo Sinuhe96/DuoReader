@@ -28,7 +28,7 @@ compact. Add new documents to the table above.
 |`src/reader/parse.ts`|Outer ZIP → `reader-master.epub` → OPF/NCX/spine → chapters, pairs, images, optional edition glossary, stats, warnings; computes `book.id`; contract in `DATA-FORMAT.md`|
 | `src/reader/archive.ts` | ZIP access and XML parsing helpers; `ImportError` for user-facing failures |
 | `src/reader/types.ts` | `Book`, `Chapter`, `Block`, `Pair`, `InlineRun`, `Annotation`, `BookGloss`, `VocabularyEntry`, `ReaderSettings`, `DisplayMode`, `LanguagesMode`, `LanguageOrder`, `IpaPinyinMode`, `ReadingPosition`, `ReadingTime`, `ReadingDay`, `ReaderTheme`/`ReaderPalette` |
-| `src/reader/paragraph.ts` | `blockParagraph(block)` — `InlineRun[]` for source (offset gaps) and target (single-space join), plus `ranges` mapping each pair to DOM text offsets; `paragraphIpaPinyin(block)` for a block's one-line IPA/pinyin; render-time only |
+| `src/reader/paragraph.ts` | `blockParagraph(block)` — `InlineRun[]` for source (offset gaps) and target (single-space join), plus `ranges` mapping each pair to DOM text offsets; `paragraphIpaPinyin(block)` for a block's one-line IPA/pinyin; `ipaPinyinLang(sourceLang)` for its BCP 47 tag; render-time only |
 | `src/reader/marks.ts` | `markTextRange(line, start, end, className)` — splits text nodes and wraps a range in `<mark>`; skips `.ipa-pinyin`; returns the marks so a word can carry its annotation id; never `innerHTML` |
 | `src/reader/words.ts` | `wordAt(text, offset, lang)` (`Intl.Segmenter`), `adjacentWords`/`extendWordRange` for phrase ranges, `pairTextMap` (pair string ↔ DOM runs, breaks included), `glossAt` (overlap then exact term) and `glossSpanAt` (longest covering gloss), `countWords`; pure, unit-tested |
 | `src/reader/vocabulary.ts` | Words screen logic: `groupVocabulary` (one group per language pair, largest first, newest-first rows), `filterVocabulary`, `statusCounts`, `languageName`/`pairTitle`, `vocabularyCsv` (Anki field order), `vocabularyFileName`; pure, unit-tested |
@@ -362,7 +362,7 @@ the gate. CI checks out full history because the build number is the commit coun
 
 ## 7. Current state (2026-12-02)
 
-- Version 0.22.0; display modes, inline runs, the three language modes,
+- Version 0.22.1; display modes, inline runs, the three language modes,
   language order, IPA/pinyin, reading time, and the L0–L2 Words screen and word card
   are in the app code; latest pushes may be ahead of the deployed build shown in
   the Library tag.
@@ -503,6 +503,10 @@ the gate. CI checks out full history because the build number is the commit coun
   Library and chapter headings. Cosmetic; no behaviour changed. Device check on
   2026-11-20: the sheet's type reads consistently; it still scrolls slightly,
   accepted for now (see the known gap).
+- 0.22.1 tags IPA with the source language's registered `fonipa` variant
+  (`fr-fonipa`) instead of the language-neutral `und-Latn`; pinyin remains
+  `zh-Latn`. The archive string, fonts, and rendering are unchanged.
+  `ipaPinyinLang` is pure and unit-tested.
 - 0.22.0 renames the pronunciation field to **IPA / Pinyin** everywhere: the
   archive attribute is `data-ipa-pinyin` (legacy `data-pinyin` still read),
   `Pair.ipaPinyin`, the setting `ipaPinyin` (legacy stored `pinyin` migrates
@@ -573,7 +577,7 @@ the gate. CI checks out full history because the build number is the commit coun
   `Vocabulaire · Vocabulary` chapter (42 pairs total, `book-f075c910f10e`).
   Imported in Chromium at 390×844: title pair, 29 IPA lines above the French,
   all six images at their anchors, the chapter sheet, and the glossary render;
-  the IPA span is `lang="und-Latn"`. Not device-verified.
+  the IPA span is `lang="fr-fonipa"`. Not device-verified.
 - The top bar offers `Chapters`, `Aa`, `Library`; the chapter list is a sheet
   (`chapters.spec.ts`), so the reading screen names no chapter and an in-text
   heading never appears twice. Shipped in 0.11.0.

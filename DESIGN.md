@@ -385,7 +385,8 @@ attribute is still read. `Pair.ipaPinyin` is folded to one line at parse time;
 modes, so the language mode hides it with the source, `languageOrder` moves it
 with the source, and the paragraph grid keeps it in the source column — no
 second visibility rule exists. The span is `lang="zh-Latn"` for a Chinese
-source (pinyin) and `und-Latn` otherwise (IPA). Paragraph mode joins the
+source (pinyin) and `<source>-fonipa` otherwise (IPA; e.g. `fr-fonipa`), the
+registered variant for phonetic transcription. Paragraph mode joins the
 sentences' IPA/pinyin with one space through `paragraphIpaPinyin(block)`,
 skipping sentences that have none. Archives without the attribute render
 exactly as before; the setting is therefore safe to leave on. Sentence-level

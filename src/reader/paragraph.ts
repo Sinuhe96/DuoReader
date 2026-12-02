@@ -123,3 +123,12 @@ export function paragraphIpaPinyin(block: PairsBlock): string {
   }
   return parts.join(' ');
 }
+
+/**
+ * BCP 47 tag for a pronunciation line. Chinese sources carry pinyin, a Latin
+ * romanization (`zh-Latn`); every other source carries IPA, whose registered
+ * variant is `fonipa` (`fr-fonipa`), not the language-neutral `und-Latn`.
+ */
+export function ipaPinyinLang(sourceLang: string): string {
+  return /^zh/i.test(sourceLang) ? 'zh-Latn' : `${sourceLang || 'und'}-fonipa`;
+}

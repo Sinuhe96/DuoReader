@@ -2,7 +2,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { expect, test } from '@playwright/test';
 
-import { makePinyinZip } from './book-fixture';
+import { makeFrenchIpaZip, makePinyinZip } from './book-fixture';
 import { choose } from './sheet';
 
 test('IPA/pinyin sits above the source only when asked', async ({ page }, testInfo) => {
@@ -75,5 +75,27 @@ test('IPA/pinyin sits above the source only when asked', async ({ page }, testIn
     'Hěn jiǔ yǐqián yǒu yí gè háizi',
   );
 
+  expect(pageErrors).toEqual([]);
+});
+
+test('a non-Chinese IPA line is tagged with the fonipa variant', async ({ page }, testInfo) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+
+  await page.goto('./');
+
+  const fixturePath = testInfo.outputPath('ipa.epub');
+  await mkdir(dirname(fixturePath), { recursive: true });
+  await writeFile(fixturePath, makeFrenchIpaZip());
+  await page.locator('input[type="file"]').setInputFiles(fixturePath);
+
+  await page.getByRole('button', { name: 'Reading settings' }).click();
+  await choose(page, 'ipa-pinyin', 'Above source');
+
+  const line = page.locator('.ipa-pinyin').first();
+  await expect(line).toHaveText('œ̃ ʒuʁ tʁɛ ʃo');
+  expect(await line.getAttribute('lang')).toBe('fr-fonipa');
+
+  await page.getByRole('button', { name: 'Done' }).click();
   expect(pageErrors).toEqual([]);
 });
