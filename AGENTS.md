@@ -41,11 +41,12 @@ compact. Add new documents to the table above.
 | `src/styles.css` | Theme variables, reader typography, library, sheet/dialog styles |
 | `vite.config.ts` | Base `/DuoReader/`, git-derived build identity, `build-manifest.json` plugin, PWA/precache |
 | `tools/bepub/build.ts` | Story collection front-end: `book.json` + story JSON (configurable language fields, multiple images) → neutral emitter; deterministic BePub ZIP |
+| `tools/bepub/story.ts` | `npm run story -- <dir>`: drafts `book.json` from the single story JSON and images; infers sentence/title fields, paragraph lengths, image anchors, and glossary labels. `--epub/--chapter` extracts images first |
 | `tools/bepub/emit.ts` | Neutral BePub emitter: chapters/blocks → OPF, NCX, XHTML, `reader-master.epub`, `manifest.json`; shared by stories and the aligner |
-| `tools/bepub/epub-images.ts` | `npm run epub-images -- <epub> <chapter> <dir>`: copies the images one spine document references, in order, and prints the `images[]` entries |
+| `tools/bepub/epub-images.ts` | `npm run epub-images -- <epub> --list` lists chapters; `<epub> <chapter-title-or-href> <dir>` copies the images one spine document references and prints the `images[]` entries |
 | `tools/align/` | Two-edition aligner: EPUB and PDF-OCR adapters, sentence DP, review HTML, aligned-book emitter; `npm run align -- out/align/<case>/case.json` |
 | `stories/<collection>/` | Authored collections: `book.json`, verbatim model story JSON, images; built into `out/books/*.zip` (gitignored) |
-| `tests/*.test.ts` | Vitest: parse (offsets, inline runs, IPA/pinyin), paragraph derivation, position, reading time, settings, storage, build info, BePub builder |
+| `tests/*.test.ts` | Vitest: parse (offsets, inline runs, IPA/pinyin), paragraph derivation, position, reading time, settings, storage, build info, BePub builder, EPUB chapter lookup, collection scaffolding |
 | `tests/e2e/*.spec.ts` | Playwright against `dist/`; `book-fixture.ts` builds a tiny EPUB |
 | `.github/workflows/` | CI: install, test, build, Playwright, deploy to Pages |
 
@@ -58,6 +59,8 @@ npm run build          # tsc --noEmit + vite build → dist/
 npm test               # vitest
 npm run test:e2e       # build, then Playwright (Chromium, 390×844)
 npm run preview        # serve dist/ locally
+npm run story -- stories/<collection>   # draft book.json from the story JSON and images
+npm run epub-images -- <epub> --list    # chapter titles for image extraction
 npm run book -- stories/<collection>   # story collection → out/books/<collection>.zip
 npm run align -- out/align/<case>/case.json   # two editions → out/books/<id>.zip
 ```
@@ -360,9 +363,9 @@ the gate. CI checks out full history because the build number is the commit coun
 8. Never add tests that only assert wiring, echoes, or source text. Test
    contracts: normalization, migration, position, parsing, export.
 
-## 7. Current state (2026-12-02)
+## 7. Current state (2026-12-03)
 
-- Version 0.22.1; display modes, inline runs, the three language modes,
+- Version 0.23.0; display modes, inline runs, the three language modes,
   language order, IPA/pinyin, reading time, and the L0–L2 Words screen and word card
   are in the app code; latest pushes may be ahead of the deployed build shown in
   the Library tag.
@@ -503,6 +506,15 @@ the gate. CI checks out full history because the build number is the commit coun
   Library and chapter headings. Cosmetic; no behaviour changed. Device check on
   2026-11-20: the sheet's type reads consistently; it still scrolls slightly,
   accepted for now (see the known gap).
+- 0.23.0 makes story setup tool-driven. `npm run story -- <dir> [--epub <file>
+  --chapter "<NCX title>"]` writes a draft `book.json`: it infers source/target
+  and title fields, uses the model's `p` or groups into 4-sentence paragraphs,
+  spreads images, and picks vocabulary labels; `--force` replaces an existing
+  manifest. `npm run epub-images` accepts the human NCX title (or an href) and
+  `--list` prints titles and hrefs, so the coded filename is no longer needed.
+  `npm run book` points at `npm run story` when `book.json` is missing. Unit
+  tests cover title lookup and draft inference; *The Wind and the Sun* was
+  scaffolded from scratch and imported in Chromium (49 pairs, 8 images).
 - 0.22.1 tags IPA with the source language's registered `fonipa` variant
   (`fr-fonipa`) instead of the language-neutral `und-Latn`; pinyin remains
   `zh-Latn`. The archive string, fonts, and rendering are unchanged.

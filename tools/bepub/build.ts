@@ -369,6 +369,12 @@ export async function buildCollection(directory: string): Promise<BuildResult> {
   try {
     collection = JSON.parse(await readFile(bookPath, 'utf8')) as Collection;
   } catch (cause) {
+    if ((cause as NodeJS.ErrnoException).code === 'ENOENT') {
+      fail(
+        `book.json: not found. Run "npm run story -- ${directory}" to draft one ` +
+          'from the story JSON and images, then review it.',
+      );
+    }
     fail(`book.json: could not read the collection (${(cause as Error).message}).`);
   }
   if (!collection.title) fail('book.json: title is required.');

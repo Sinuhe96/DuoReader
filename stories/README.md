@@ -17,10 +17,39 @@ Build (writes `out/books/<dir>.zip`, gitignored):
 npm run book -- stories/sima-guang
 ```
 
-`book.json` is required. The command does not scaffold a collection, so a
-directory holding only the story JSON fails with `ENOENT … book.json`. Copy the
-story JSON verbatim, extract its images, and write `book.json` (fields below)
-before building.
+## Starting a collection
+
+Put the adapted story JSON in `stories/<name>/`, then let the scaffolder write
+`book.json` and, when an EPUB is given, extract its images:
+
+```bash
+npm run story -- stories/the-bear-and-the-bee \
+  --epub "test_data/Fable Stories.epub" \
+  --chapter "The Bear and the Bee"
+```
+
+`--chapter` is the human title from the EPUB's NCX, not the coded filename;
+`npm run epub-images -- "<epub>" --list` prints the titles and hrefs. The
+scaffolder:
+
+- infers the source and target sentence/title fields from the story JSON
+  (`--source`/`--target` override; English is the default target),
+- uses the model's `p` paragraph numbers, or groups the sentences into
+  paragraphs of 4 when `p` is absent (`--paragraph-size <n>`),
+- spreads the images across those paragraphs and writes their `images[]`
+  entries,
+- picks a vocabulary title from the language codes.
+
+The result is a draft. Review the paragraph lengths, image anchors, and alt
+text, then build:
+
+```bash
+npm run book -- stories/<name>
+```
+
+Without `--epub`, `npm run story -- stories/<name>` uses images already in
+`images/`. Pass `--force` to replace an existing `book.json`. `npm run book`
+still requires `book.json`; if it is missing, it points at `npm run story`.
 
 ## `book.json`
 
@@ -135,14 +164,19 @@ texts and sentence alignment; here the text is model output and only the
 pictures are borrowed.
 
 ```bash
-npm run epub-images -- "test_data/Fable Stories.epub" 0000_The_Little_Red_Hen_ stories/little-red-hen/images
+npm run epub-images -- "test_data/Fable Stories.epub" --list
+npm run epub-images -- "test_data/Fable Stories.epub" "The Little Red Hen" stories/little-red-hen/images
 ```
 
-The chapter argument matches a spine document's href (case-insensitive
-substring); the command writes the referenced images with their basenames and
-prints the `images[]` entries. Paragraph grouping and each
-`after_paragraph` anchor stay editorial: the adapted text is not the EPUB's
-text, so image placement cannot be derived from it.
+The chapter argument is the NCX title shown in that list (case-insensitive;
+the sample's trailing empty `()` is ignored). A substring of the spine href
+still works as a fallback. The command writes the referenced images with their
+basenames and prints the `images[]` entries. `npm run story -- ... --epub ...
+--chapter ...` runs this step and writes the draft `book.json` in one command.
+
+Paragraph grouping and each `after_paragraph` anchor stay editorial: the
+adapted text is not the EPUB's text, so image placement cannot be derived from
+it. The scaffolder's even spread is a starting point, not a final layout.
 
 `stories/little-red-hen/` is the worked example: 8 illustrations extracted
 from *Fable Stories*, 11 paragraphs of 54 French/English sentence pairs with
@@ -170,6 +204,7 @@ carry over (`DESIGN.md` §19 rule 4). Add the stories first, then publish.
 ## Ritual
 
 ```bash
+npm run story -- stories/<collection>  # only when drafting book.json
 npm run book -- stories/<collection>   # build
 npm test                               # builder contract in tests/bepub-builder.test.ts
 ```
