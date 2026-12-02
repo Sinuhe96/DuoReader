@@ -544,11 +544,14 @@ the gate. CI checks out full history because the build number is the commit coun
   above every sentence, the chapter sheet, and the two-column glossary all
   render. Not device-verified. The prompt fields the builder relies on
   (`p`, sentence pinyin) are documented in `stories/README.md`.
-- `stories/little-red-hen/` is the first non-Chinese collection: 54 fr/en
-  pairs with IPA, 11 paragraphs, 8 illustrations extracted from
-  `test_data/Fable Stories.epub` with `npm run epub-images`. `book.json` maps
-  `title_fr`/`fr`/`ipa`; the builder's default field names keep the Sima Guang
-  output unchanged.
+- `stories/little-red-hen/` is the first non-Chinese collection: 54 en/fr
+  pairs, 11 paragraphs, 8 illustrations extracted from
+  `test_data/Fable Stories.epub` with `npm run epub-images`. The English is
+  the source and the French the translation, so `book.json` maps
+  `title_en`/`en` as source and `title_fr`/`fr` as target; the JSON's `ipa`
+  is not emitted because the format draws pronunciation above the source
+  only. The builder's default field names keep the Sima Guang output
+  unchanged.
 - The top bar offers `Chapters`, `Aa`, `Library`; the chapter list is a sheet
   (`chapters.spec.ts`), so the reading screen names no chapter and an in-text
   heading never appears twice. Shipped in 0.11.0.

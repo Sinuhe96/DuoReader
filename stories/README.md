@@ -54,10 +54,12 @@ npm run book -- stories/sima-guang
 ```
 
 The field names are not fixed: `stories/little-red-hen/` keeps the model's
-French output verbatim (`title_fr`, `fr`, `ipa`) and maps it in `book.json`
-with `title_source_field: "title_fr"`, `source_field: "fr"`, and
-`pinyin_field: "ipa"`. A missing pronunciation field is fine; the reader then
-shows no line above the source.
+French output verbatim and maps the original English as the source, so
+`book.json` sets `title_source_field: "title_en"`, `source_field: "en"`,
+`title_target_field: "title_fr"`, and `target_field: "fr"`. The JSON's `ipa`
+is French pronunciation, and the format draws pronunciation above the
+**source** only, so no `pinyin_field` is set and the English emits no
+pronunciation line.
 
 Require from the model, on top of the base prompt (`test_data/Sima Guang.json`
 kept the first version):
@@ -131,8 +133,9 @@ prints the `images[]` entries. Paragraph grouping and each
 text, so image placement cannot be derived from it.
 
 `stories/little-red-hen/` is the worked example: 8 illustrations extracted
-from *Fable Stories*, 11 paragraphs of 54 French/English sentence pairs, IPA
-above the French, and an 11-entry `Vocabulaire · Vocabulary` chapter.
+from *Fable Stories*, 11 paragraphs of 54 English/French sentence pairs (the
+English is the source because the French is the translation), and an
+11-entry `Vocabulary · Vocabulaire` chapter.
 
 ## Editions
 
