@@ -1,7 +1,7 @@
 {
   "name": "linguet",
   "private": true,
-  "version": "0.23.0",
+  "version": "0.24.1",
   "type": "module",
   "scripts": {
     "dev": "vite --host",
@@ -13,7 +13,8 @@
     "story": "node tools/bepub/story.ts",
     "epub-images": "node tools/bepub/epub-images.ts",
     "test:e2e": "npm run build && playwright test",
-    "align": "node tools/align/cli.ts"
+    "align": "node tools/align/cli.ts",
+    "text": "node tools/text/cli.ts"
   },
   "dependencies": {
     "fflate": "^0.8.3",

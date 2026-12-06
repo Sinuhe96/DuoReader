@@ -45,7 +45,7 @@ function resolveHref(base: string, href: string): string {
     .replace(/^\/+/, '');
 }
 
-function file(files: Unzipped, path: string): Uint8Array | undefined {
+export function file(files: Unzipped, path: string): Uint8Array | undefined {
   if (files[path]) return files[path];
   const wanted = path.toLowerCase();
   const key = Object.keys(files).find((candidate) => candidate.toLowerCase() === wanted);

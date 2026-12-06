@@ -10,12 +10,41 @@ import { createHash } from 'node:crypto';
 import { strToU8, zipSync, type Zippable } from 'fflate';
 
 const FIXED_MTIME = new Date(Date.UTC(2026, 0, 1, 0, 0, 0));
+
+/** The word "Vocabulary" in the languages this repo has shipped editions for. */
+const VOCABULARY_TITLES: Record<string, string> = {
+  en: 'Vocabulary',
+  es: 'Vocabulario',
+  fr: 'Vocabulaire',
+  de: 'Wortschatz',
+  it: 'Vocabolario',
+  pt: 'Vocabul00e1rio',
+  vi: 'T1eeb v1ef1ng',
+  zh: '8bcd6c47',
+  ja: '8a9e5f59',
+  ko: 'C5b4D718',
+};
+
+/** A glossary heading in `lang`; unknown languages fall back to English. */
+export function vocabularyName(lang: string): string {
+  return VOCABULARY_TITLES[lang.split('-')[0].toLowerCase()] ?? 'Vocabulary';
+}
 export const DEFAULT_CREATED_AT = '2026-01-01T00:00:00+00:00';
+
+export interface EmitRun {
+  text: string;
+  style?: 'em' | 'strong';
+  /** A line break: `text` is empty and the run occupies one offset. */
+  break?: true;
+}
 
 export interface EmitPair {
   source: string;
   target: string;
   ipaPinyin?: string;
+  /** Source runs; absent means `source` is one plain run. */
+  sourceRuns?: EmitRun[];
+  targetRuns?: EmitRun[];
 }
 
 export interface EmitParagraph {
@@ -111,6 +140,25 @@ function escapeXml(value: string): string {
   });
 }
 
+/**
+ * One pair span's inline content. Runs are emitted only when the pair carries
+ * them; a plain pair emits its text, exactly as before.
+ */
+function runsMarkup(runs: EmitRun[], fallback: string, strong: boolean): string {
+  const body =
+    runs.length === 0
+      ? escapeXml(fallback)
+      : runs
+          .map((run) => {
+            if (run.break) return '<br />';
+            const text = escapeXml(run.text);
+            if (!run.style) return text;
+            return `<${run.style}>${text}</${run.style}>`;
+          })
+          .join('');
+  return strong ? `<strong>${body}</strong>` : body;
+}
+
 function xmlAttr(value: string): string {
   return `"${escapeXml(value)}"`;
 }
@@ -143,13 +191,13 @@ function paragraphMarkup(
     const id = `${bid}:${start}:${end}`;
     const ipaPinyin = pair.ipaPinyin?.replace(/\s+/g, ' ').trim();
     const ipaPinyinAttr = ipaPinyin ? ` data-ipa-pinyin=${xmlAttr(ipaPinyin)}` : '';
-    const wrap = (text: string): string =>
-      block.strong ? `<strong>${escapeXml(text)}</strong>` : escapeXml(text);
+    const wrap = (text: string, runs: EmitRun[] | undefined): string =>
+      runsMarkup(runs ?? [], text, block.strong === true);
 
     parts.push(
       `<span class="reader-pair" data-pair-id="${id}" data-bid="${bid}" data-start="${start}" data-end="${end}">` +
-        `<span class="reader-src" lang=${xmlAttr(sourceLang)}${ipaPinyinAttr}>${wrap(source)}</span>` +
-        `<span class="reader-tgt" lang=${xmlAttr(targetLang)}>${wrap(target)}</span>` +
+        `<span class="reader-src" lang=${xmlAttr(sourceLang)}${ipaPinyinAttr}>${wrap(source, pair.sourceRuns)}</span>` +
+        `<span class="reader-tgt" lang=${xmlAttr(targetLang)}>${wrap(target, pair.targetRuns)}</span>` +
         '</span>',
     );
     counter.pairs += 1;

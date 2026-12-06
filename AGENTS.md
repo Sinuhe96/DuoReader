@@ -14,6 +14,7 @@ quirks are deliberate.
 |`ALIGNMENT.md`|Source-edition alignment: adapters, case manifest, sentence DP, review, failure catalogue, reuse checklist; first English→Vietnamese case built|
 |`LEARNING.md`|Learning layer: capture, dictionary, TTS, Anki, AI, with option/pro-con dossiers and L0–L5|
 |`stories/README.md`|Story-collection contract: `book.json`, adapted story JSON and the prompt fields the builder needs, build command, edition rules|
+|`TEXT.md`|Plain-text translation contract: skeleton schema, which inline markup is kept or dropped and why, quote tables, refrain table, `npm run text` extract/apply, validation rules|
 
 Rule: each subsystem gets one topic document; `DESIGN.md` links to it and stays
 compact. Add new documents to the table above.
@@ -45,8 +46,9 @@ compact. Add new documents to the table above.
 | `tools/bepub/emit.ts` | Neutral BePub emitter: chapters/blocks → OPF, NCX, XHTML, `reader-master.epub`, `manifest.json`; shared by stories and the aligner |
 | `tools/bepub/epub-images.ts` | `npm run epub-images -- <epub> --list` lists chapters; `<epub> <chapter-title-or-href> <dir>` copies the images one spine document references and prints the `images[]` entries |
 | `tools/align/` | Two-edition aligner: EPUB and PDF-OCR adapters, sentence DP, review HTML, aligned-book emitter; `npm run align -- out/align/<case>/case.json` |
+| `tools/text/` | Plain-text translation: `extract` an EPUB chapter into a skeleton (blocks, units, emphasis rules, refrain table, empty `vocabulary.jsonl`), `apply` translated rows back into XHTML, `build` rows plus the glossary into an importable ZIP; `prompt.ts` writes the translator contract and `briefs/<lang>.md` supplies grammar and level; `npm run text -- extract\|apply\|build`; contract in `TEXT.md` |
 | `stories/<collection>/` | Authored collections: `book.json`, verbatim model story JSON, images; built into `out/books/*.zip` (gitignored) |
-| `tests/*.test.ts` | Vitest: parse (offsets, inline runs, IPA/pinyin), paragraph derivation, position, reading time, settings, storage, build info, BePub builder, EPUB chapter lookup, collection scaffolding |
+| `tests/*.test.ts` | Vitest: parse (offsets, inline runs, IPA/pinyin), paragraph derivation, position, reading time, settings, storage, build info, BePub builder, EPUB chapter lookup, collection scaffolding, translation pipeline (extract, render, refrains, vocabulary, validation, archive binding) |
 | `tests/e2e/*.spec.ts` | Playwright against `dist/`; `book-fixture.ts` builds a tiny EPUB |
 | `.github/workflows/` | CI: install, test, build, Playwright, deploy to Pages |
 
@@ -63,6 +65,9 @@ npm run story -- stories/<collection>   # draft book.json from the story JSON an
 npm run epub-images -- <epub> --list    # chapter titles for image extraction
 npm run book -- stories/<collection>   # story collection → out/books/<collection>.zip
 npm run align -- out/align/<case>/case.json   # two editions → out/books/<id>.zip
+npm run text -- extract "<epub>" "<chapter>" out/text/<case> --target de   # skeleton + prompt; --brief <file>
+npm run text -- apply out/text/<case> rows.jsonl --target de              # rows → chapter.xhtml
+npm run text -- build out/text/<case> rows.jsonl --target de              # rows → out/books/<doc>-<lang>.zip
 ```
 
 There is no linter or formatter configuration; `tsc` strict plus the tests are
@@ -363,9 +368,9 @@ the gate. CI checks out full history because the build number is the commit coun
 8. Never add tests that only assert wiring, echoes, or source text. Test
    contracts: normalization, migration, position, parsing, export.
 
-## 7. Current state (2026-12-03)
+## 7. Current state (2026-12-06)
 
-- Version 0.23.0; display modes, inline runs, the three language modes,
+- Version 0.24.1; display modes, inline runs, the three language modes,
   language order, IPA/pinyin, reading time, and the L0–L2 Words screen and word card
   are in the app code; latest pushes may be ahead of the deployed build shown in
   the Library tag.
@@ -506,6 +511,76 @@ the gate. CI checks out full history because the build number is the commit coun
   Library and chapter headings. Cosmetic; no behaviour changed. Device check on
   2026-11-20: the sheet's type reads consistently; it still scrolls slightly,
   accepted for now (see the known gap).
+- 0.24.1 makes the translator prompt's output unambiguous. The prompt now
+  names the returned file `rows.jsonl` (it used to reuse the input name
+  `translations.jsonl`), asks each returned file to start with a line that is
+  exactly its name so a paste splits mechanically, and asks for
+  `refrains.jsonl` only when it has lines. The row, not the sentence, is the
+  alignment unit: the app pairs the whole row, the extractor already emits
+  rows holding several sentences, and the prompt asks for the same rows and
+  the same quoted passages inside each one instead of a sentence count. A
+  Haiku 5.5 run on *The Oak Tree* returned bare unlabelled blocks under the old
+  wording; with the named blocks it built
+  `out/books/the-oak-tree-en-de.zip` (`book-ae6a07dbe7e3`, 29 story pairs + 11
+  glossary pairs, 10/10 emphasized ranges).
+- 0.24.0 adds `npm run text`, the plain-text translation toolchain
+  (`tools/text/`, contract in `TEXT.md`). `extract <epub> "<chapter>" <dir>
+  --target de` writes `skeleton.json` (typed blocks, plain-text units, emphasis
+  metadata, refrain table), a line-aligned `translations.jsonl`, the
+  `prompt.md` the translator is given, a `refrains.jsonl` whose source side is
+  already written, and an empty `vocabulary.jsonl`; `apply
+  <dir> <rows> --target de` re-applies emphasis from the translation's own
+  quotation marks (per-language table in `tools/text/quotes.ts`) and confirmed
+  refrains, writes `chapter.xhtml`, and reports every unit that stayed plain
+  or untranslated. Formatting is never carried in the translated text: a
+  source `<em>` becomes `rule: "quote"` when it sits inside a quotation,
+  `"refrain"` when it is a repeated refrain, and `"manual"` otherwise (dropped
+  and reported). `<p>`/headings/list items/blockquotes keep their block type,
+  `<br />` ends a unit and is re-emitted, and `<u>`/`<sup>`/`<a>`/`<ruby>`/
+  style attributes are dropped. Sentence cuts never fall inside an open
+  quotation, so one speech is one unit. `apply` refuses to write on row ids
+  that are not in the skeleton, duplicate ids, markup or newlines in a
+  translation, unbalanced target quotations, or a confirmed refrain with no
+  wording (`--force` overrides and records it). Two Fable Cottage chapters
+  extract clean: *The Little Red Hen* (64 units, 43 `em`, 8 images, 3
+  refrains) and *The Oak Tree* (29 units, 10 `em`, 6 images, 0 warnings); an
+  identity round trip of *The Oak Tree* reproduces all 10 emphasized ranges
+  exactly, and 36 unit tests cover the quote scan, unit cuts, mark rules,
+  refrain table, render rules, validation, and archive binding.
+  `npm run text -- build <dir> <rows> --target de` emits an importable ZIP
+  through `emitBook` (`tools/text/bind.ts`): one `reader-pair` per unit, the
+  re-applied `<em>`/`<strong>`/`<br />` inside `reader-tgt` only, and images
+  copied from the source edition. The old model JSON's `key_vocabulary` became
+  its own channel, `vocabulary.jsonl` (`{"source","target","note"}`, one term
+  per line): a term has no unit id, so it cannot ride the rows; `extract` seeds
+  an empty file only when none exists, `validateVocabulary` rejects duplicate
+  headwords, and `build` appends a `glossary.xhtml` chapter (a title pair, one
+  pair per term, the note after the target in parentheses, heading from the
+  `vocabularyName` table in `emit.ts`). A partial German build of *The Little
+  Red Hen* parses back through `parseBePubZip` as two chapters with its
+  emphasis and glossary intact, so the translated path needs no reader change.
+  `prompt.md` (`tools/text/prompt.ts`) is the translator contract: the output
+  files with their exact line shapes, six to twelve glossary entries, and a
+  silent verification list. It deliberately carries **no row count** and does
+  not claim ids are contiguous — the model is told to read `translations.jsonl`.
+  `--brief <file>` appends language expertise (`tools/text/briefs/de.md`: A1–A2,
+  verb final in *weil*/*dass*/*wenn*/*ob*, no Plusquamperfekt/Konjunktiv
+  I/passive/genitive, real umlauts and ß, German quotes, pronoun gender); level
+  and variety are instructions, not archive fields. The source side of a pair
+  keeps the edition's own emphasis: `bind.ts` paints the marks' exact offsets
+  into `reader-src` runs with edge spaces intact, so the runs concatenate back
+  to the pair text, and the emitter's `strong` wrapper survives a run list.
+  `build --out <zip>` names the archive (EN_FR and EN_DE do not collide) and
+  `refrains.jsonl` sits beside the skeleton and is read by `extract`,
+  `apply`, and `build` automatically (`--refrains` overrides); a non-empty
+  target confirms the phrase, an empty one is a deliberate skip that the report
+  names. The vocabulary presence check accepts a citation form when any
+  of its words occurs as a stem (`a worm` in `worms`), because article-bearing
+  and inflected forms are the normal case; the report groups formatting
+  warnings by their full message, so the phrase that failed is visible. A
+  heading's unit now carries `role: "title"` (the prompt already promised it)
+  and `build` labels the chapter with that row's translation, not the source
+  NCX title.
 - 0.23.0 makes story setup tool-driven. `npm run story -- <dir> [--epub <file>
   --chapter "<NCX title>"]` writes a draft `book.json`: it infers source/target
   and title fields, uses the model's `p` or groups into 4-sentence paragraphs,

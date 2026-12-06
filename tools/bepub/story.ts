@@ -17,6 +17,7 @@ import { mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
 import { basename, extname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Collection, StoryEntry } from './build.ts';
+import { vocabularyName } from './emit.ts';
 import { extractChapterImages } from './epub-images.ts';
 
 const CREATED_AT = '2026-01-01T00:00:00+00:00';
@@ -32,18 +33,6 @@ const RESERVED_FIELDS: Record<string, true> = {
   pos: true,
 };
 const IPA_FIELDS = ['ipa_pinyin', 'ipa', 'pinyin'] as const;
-const VOCABULARY_TITLES: Record<string, string> = {
-  en: 'Vocabulary',
-  es: 'Vocabulario',
-  fr: 'Vocabulaire',
-  de: 'Wortschatz',
-  it: 'Vocabolario',
-  pt: 'Vocabulário',
-  vi: 'Từ vựng',
-  zh: '词汇',
-  ja: '語彙',
-  ko: '어휘',
-};
 
 export interface DraftOptions {
   storyFile?: string;
@@ -72,10 +61,6 @@ function text(value: unknown): string | undefined {
 
 function languageTag(key: string): string {
   return /^[a-z]{2,3}(?:-[A-Za-z0-9]+)*$/i.test(key) ? key : 'und';
-}
-
-function vocabularyName(key: string): string {
-  return VOCABULARY_TITLES[key.split('-')[0].toLowerCase()] ?? 'Vocabulary';
 }
 
 function titleField(data: Record<string, unknown>, lang: string, label: string): string {
