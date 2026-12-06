@@ -11,7 +11,7 @@ describe('reader settings', () => {
 
   it('clamps and rounds valid values', () => {
     expect(normalizeSettings({ fontSize: 99, lineHeight: 9, theme: 'dark' })).toEqual({
-      fontSize: 24,
+      fontSize: 28,
       lineHeight: 1.9,
       theme: 'dark',
       fontFamily: DEFAULT_FONT_ID,
@@ -33,8 +33,8 @@ describe('reader settings', () => {
   });
 
   it('keeps a valid in-range setting', () => {
-    expect(normalizeSettings({ fontSize: 21, lineHeight: 1.7, theme: 'sepia' })).toEqual({
-      fontSize: 21,
+    expect(normalizeSettings({ fontSize: 28, lineHeight: 1.7, theme: 'sepia' })).toEqual({
+      fontSize: 28,
       lineHeight: 1.7,
       theme: 'sepia',
       fontFamily: DEFAULT_FONT_ID,

@@ -25,6 +25,8 @@ import {
 import {
   DEFAULT_SETTINGS,
   DISPLAY_MODES,
+  FONT_SIZE_MAX,
+  FONT_SIZE_MIN,
   IPA_PINYIN_MODES,
   LANGUAGE_MODES,
   LANGUAGE_ORDERS,
@@ -471,8 +473,8 @@ function openSettings(): void {
   sizeValue.value = `${settings.fontSize} px`;
   const sizeInput = document.createElement('input');
   sizeInput.type = 'range';
-  sizeInput.min = '16';
-  sizeInput.max = '24';
+  sizeInput.min = String(FONT_SIZE_MIN);
+  sizeInput.max = String(FONT_SIZE_MAX);
   sizeInput.step = '1';
   sizeInput.value = String(settings.fontSize);
   rangeFill(sizeInput);

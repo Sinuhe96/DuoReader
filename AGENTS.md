@@ -525,6 +525,12 @@ the gate. CI checks out full history because the build number is the commit coun
   Library and chapter headings. Cosmetic; no behaviour changed. Device check on
   2026-11-20: the sheet's type reads consistently; it still scrolls slightly,
   accepted for now (see the known gap).
+- `Text size` now tops out at 28 px (was 24): `FONT_SIZE_MIN`/`FONT_SIZE_MAX`
+  in `src/reader/settings.ts` are the one range `normalizeSettings` clamps and
+  the `Aa` slider spans, and `tests/e2e/text-size.spec.ts` pins the knob
+  reaching 28 px and the pair rendering it. Stored 16–24 values are untouched,
+  so no migration. 28 px is about 21 pt in the CSS reference (96 px/in) and
+  about 13 pt on a 460 ppi iPhone.
 - 0.24.1 makes the translator prompt's output unambiguous. The prompt now
   names the returned file `rows.jsonl` (it used to reuse the input name
   `translations.jsonl`), asks each returned file to start with a line that is

@@ -25,6 +25,10 @@ export const DEFAULT_SETTINGS: ReaderSettings = {
   ipaPinyin: 'off',
 };
 
+/** The `Text size` slider's one range; the reader renders `--reader-size` in px. */
+export const FONT_SIZE_MIN = 16;
+export const FONT_SIZE_MAX = 28;
+
 export const THEME_COLORS: Record<ReaderPalette, string> = {
   light: '#faf8f4',
   sepia: '#f1e6d2',
@@ -104,7 +108,10 @@ export function normalizeSettings(value: unknown): ReaderSettings {
   const theme = raw.theme;
 
   return {
-    fontSize: fontSize === undefined ? DEFAULT_SETTINGS.fontSize : clamp(Math.round(fontSize), 16, 24),
+    fontSize:
+      fontSize === undefined
+        ? DEFAULT_SETTINGS.fontSize
+        : clamp(Math.round(fontSize), FONT_SIZE_MIN, FONT_SIZE_MAX),
     lineHeight:
       lineHeight === undefined
         ? DEFAULT_SETTINGS.lineHeight
