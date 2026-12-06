@@ -274,6 +274,39 @@ OpenRouter or omp API keys for review. The app remains provider-free; only the
 external reviewer's transport is pinned, and `decisions.json` remains the only
 way a review changes output.
 
+### Model comparison (2026-11-27)
+
+The same 86-case Part Two review was run with byte-identical prompt files under
+two matched reviewer setups:
+
+|Reviewer|keep|edit|human|
+|---|---:|---:|---:|
+|Haiku 5.5, `cc-review-window`|68|14|4|
+|GPT-6 Luna, matched subagent|69|15|2|
+
+Both used explicit `thinkingLevel: medium`, the same agent body, `read`/`write`
+tools, prompt files, and task wrapper; the full runtime system prompt still
+differs, so this is matched review structure, not a byte-identical model input.
+Luna's run used `commandcode/gpt-6-luna:medium`; every response was CommandCode
+and no OpenRouter fallback was used. Action agreement was 73/86; only five edit
+payloads were exactly equal.
+
+Use Haiku as the primary reviewer and Luna as a second opinion, not as an
+oracle. Haiku caught `ch04/p016`, `ch10/p002`, and `ch11/p001`; Luna caught the
+corrupted OCR source in `ch10/p047` and the target shift in `ch06/p022`.
+Neither output is apply-ready: Haiku's raw 14 edits need duplicate/cascade
+deduplication, while six of Luna's 15 edits fail per-decision regroup coverage
+(`ch03/p003`, `ch06/p010`, and the four-paragraph `ch07/p012`–`p015` cascade
+split across decisions); `ch09/p008`+`p009` and `ch09/p012`+`p013` duplicate
+moves. Normalize, validate adjacency/index/regroup coverage, deduplicate, then
+adjudicate `human` cases by hand. `keep` remains the default; an edit needs
+concrete text evidence. Cost was not normalized across the runs; do not choose
+a reviewer from the apparent job cost.
+
+Artifacts stay in `out/align/seagull-part2/`: `all-review/` (Haiku),
+`all-review-luna/` (print-mode Luna), and `all-review-luna-subagent/` (fair
+subagent Luna). These are review artifacts, not committed output.
+
 Keep review lanes closed by case: Part One is finished and its reviewed
 artifacts stay in `out/align/seagull/`; Part Two is a separate case and review
 in `out/align/seagull-part2/`. A Part Two decision cannot silently invalidate

@@ -721,6 +721,11 @@ the gate. CI checks out full history because the build number is the commit coun
   `review-prompt.md` export hard paragraphs for an external LLM/human; a
   validated `decisions.json` applies the chosen grouping deterministically.
   There is no built-in provider or API key.
+  Part Two's 86-case review was run with Haiku and a matched GPT-6 Luna
+  subagent: Haiku 68 keep / 14 edit / 4 human, Luna 69 / 15 / 2, 73/86 action
+  agreement and 5 exact edits. Use Haiku as the primary reviewer and Luna as a
+  second opinion; both need dedupe, regroup validation, and human adjudication
+  before applying. `ALIGNMENT.md` §10 records the comparison.
   The generated book was imported in Chromium at 390×844; chapter sheet,
   source/target styling, and a source-only gap render. Vietnamese diacritics
   look decomposed in the Windows Chromium profile with the existing Vietnamese
