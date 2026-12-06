@@ -1,0 +1,65 @@
+{
+  "title": "El viento y el sol",
+  "author": "Adapted story · Graded reader",
+  "source_lang": "es",
+  "target_lang": "en",
+  "source_field": "es",
+  "target_field": "en",
+  "title_source_field": "title_es",
+  "title_target_field": "title_en",
+  "glossary_label": "Vocabulario · Vocabulary",
+  "glossary_title": "Vocabulario",
+  "glossary_target": "Vocabulary",
+  "created_at": "2026-01-01T00:00:00+00:00",
+  "stories": [
+    {
+      "file": "the_wind_and_the_sun.json",
+      "label": "El viento y el sol",
+      "paragraphs": [
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        4,
+        3
+      ],
+      "images": [
+        {
+          "file": "images/0023_wind01.jpg",
+          "after_paragraph": 1
+        },
+        {
+          "file": "images/0024_wind02.jpg",
+          "after_paragraph": 2
+        },
+        {
+          "file": "images/0025_wind03.jpg",
+          "after_paragraph": 3
+        },
+        {
+          "file": "images/0026_wind04.jpg",
+          "after_paragraph": 4
+        },
+        {
+          "file": "images/0027_wind05.jpg",
+          "after_paragraph": 5
+        },
+        {
+          "file": "images/0028_wind06.jpg",
+          "after_paragraph": 6
+        },
+        {
+          "file": "images/0029_wind07.jpg",
+          "after_paragraph": 7
+        },
+        {
+          "file": "images/0030_wind08.jpg",
+          "after_paragraph": 8
+        }
+      ]
+    }
+  ]
+}
