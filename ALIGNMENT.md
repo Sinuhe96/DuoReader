@@ -165,14 +165,70 @@ translation fixes, not editorial rewriting.
 Do not commit book text, OCR output, or aligned text to the repository unless
 the text is authored here (the `stories/` case).
 
+### Bilingual editions in one EPUB
+
+A single EPUB can carry both editions. The `epub` adapter reads one edition per
+`readEpub` call; the case manifest selects the side with these fields:
+
+|Field|Meaning|
+|---|---|
+|`layout`|`flow` (default): every `<p>` is one edition's text. `paired`: each container holds two paragraphs, one per edition. `alternate`: consecutive paragraphs alternate editions without a container.|
+|`side`|`source` or `target`; which paragraph of a pair to keep.|
+|`pair_selector`|CSS selector for the pair containers in `paired` mode (for example `div.two-col`). Defaults to any element with exactly two direct `<p>` children.|
+|`selector`|CSS selector for the paragraphs to read, overriding `layout` (for example `p.side-bar` for source and `p.side-bar-p` for target).|
+|`skip_link_only`|Drop paragraphs that are only a link (table-of-contents or navigation).|
+
+For **separated editions** (French stories first, English stories second), keep
+`layout: "flow"` and slice each edition with `start_chapter` and `max_chapters`.
+Both slices read the same EPUB; the aligner pairs chapters by index.
+
+Worked cases:
+
+- *Le Petit Prince* (Kentauron dual-language): `layout: "paired"`,
+  `pair_selector: "div.two-col"`, `side: "source"` / `"target"`,
+  `max_chapters: 28`. 1,514 pairs, 76 flagged, 0 gaps after the Haiku review
+  applied `decisions.json` (3 regroups, 73 kept).
+- *Mademoiselle Fifi and Other Stories* (e-artnow bilingual): `layout: "flow"`,
+  source `start_chapter: 14`, target `start_chapter: 0`, both
+  `max_chapters: 14`, `skip_link_only: true`, and `titles` per story. 2,094
+  pairs, 684 flagged, 220 gaps. The English translation often merges two French
+  paragraphs into one; the review pass resolves the flagged pairs.
+- *Sarrasine* (PublishDrive bilingual): one content document (`1.html`) with
+  alternating paragraphs — English in a blue `<div><p>`, French in a bare
+  `<p>`. `layout: "alternate"`, source `side: "target"` (French), target
+  `side: "source"` (English), `start_chapter: 1` skips the front matter,
+  `max_chapters: 1`, and `skip_until` drops the repeated title paragraph. The
+  Haiku review applied 37 decisions (36 kept, 1 regroup): 705 pairs, 47
+  flagged, 0 gaps. The English translation often combines French sentences.
+  The edition repeats its final paragraph pair, so the generated book repeats
+  the ending.
+
+The first pass aligns paragraphs and sentences; a pair that spans a paragraph
+boundary or has a poor length ratio is flagged. `review.json` and `review.html`
+list those paragraphs, and a validated `decisions.json` applies the chosen
+grouping deterministically. The app imports the resulting ZIP; no network
+feature is involved.
+
 ## 7. Segmentation
 
 **Normalize first, but keep display text.** NFC; remove soft hyphens; collapse
 spaces; repair OCR punctuation spacing. Footnote markers (`[7]`) stay in display
 text and are ignored by anchors.
 
-**Sentences.** `Intl.Segmenter` is the baseline, with two folding rules:
+**Sentences.** `Intl.Segmenter` is the baseline, with two split rules and two
+folding rules:
 
+- a dash that follows terminal punctuation and starts an uppercase word begins
+  a new sentence (`… dit le petit prince. — That's a real vocation …`). ICU
+  treats `. — ` as a continuation, so without this the whole dialogue was one
+  fragment and the paragraph DP merged `2:1` and left a `1:0` gap. `—`, `»`,
+  and apostrophes are not boundaries by themselves;
+- a quotation that closes mid-sentence — `Il me répondit : « Ben ! Voyons ! »
+  comme …` — is folded back into one sentence. The trigger is a fragment with an
+  unmatched closing quote followed by lowercase; the fold runs back to the
+  fragment that opened the quote. A fragment that opens and closes its own quote
+  (`« … » elles …`) is already one unit and is not touched; without that guard,
+  the repair merged whole paragraphs;
 - a fragment that starts lowercase continues the previous sentence
   (`"St Michael's!" she shrieked.` stays one unit, and so does an unquoted
   thought attribution such as `He's the best! he corrected himself.`). If the
@@ -209,8 +265,12 @@ $$c(u,v)=\left(\log\frac{|t|}{|s|}-\log r\right)^2+0.45\,[u\ne v]-0.12\,A(u,v)$$
 
 `|·|` is space-stripped characters; `r` is the chapter ratio (median paragraph
 ratio blended with the total ratio); `A` rewards shared proper nouns and digits
-(capped at 3). `[u≠v]` discourages gratuitous merges. A move that crosses a
-target or source paragraph boundary pays another `0.35`. A target-only sentence
+(capped at 3). `[u≠v]` discourages gratuitous merges. A move that spans more
+than one paragraph on one side pays `0.35` for that side. A move that puts a
+paragraph boundary on one side against the middle of a paragraph on the other
+pays another `0.35`; boundary-to-boundary moves, including the cross pairings
+(source end to target start, source start to target end), are left to the
+content cost because the editions paragraph differently. A target-only sentence
 that begins with an opening quote pays `2`, and a quote/non-quote mismatch pays
 `0.25`, so a new quotation stays with the next source quote instead of being
 attached as a `0:1` to the previous pair.

@@ -21,6 +21,21 @@ interface EpubOptions {
   title?: string;
   /** Exact text substitutions applied to each paragraph after parsing. */
   replacements?: Record<string, string>;
+  /**
+   * How to read a bilingual EPUB that holds both editions in one file.
+   * `paired` reads one side of each two-paragraph container, `alternate`
+   * pairs consecutive paragraphs, and `flow` (the default) reads every
+   * paragraph as one edition.
+   */
+  layout?: 'flow' | 'paired' | 'alternate';
+  /** Side to keep for `paired` / `alternate`. Defaults to `source`. */
+  side?: 'source' | 'target';
+  /** Restrict `paired` to these containers (e.g. `div.two-col`). */
+  pairSelector?: string;
+  /** Read only these elements as paragraphs; overrides `layout`. */
+  selector?: string;
+  /** Drop navigation paragraphs that consist of a link and nothing else. */
+  skipLinkOnly?: boolean;
 }
 
 const decoder = new TextDecoder('utf-8');
@@ -108,6 +123,82 @@ function paragraphsFrom(element: Element): string[] {
   return out;
 }
 
+/** True when a paragraph's whole text is one or more links (navigation). */
+function isLinkOnly(element: Element): boolean {
+  const links = Array.from(element.querySelectorAll('a'));
+  if (links.length === 0) return false;
+  const text = textOf(element);
+  if (!text) return false;
+  const linkText = links
+    .map((link) => textOf(link))
+    .join('')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return text === linkText;
+}
+
+/**
+ * Paragraphs for one edition in a bilingual EPUB. `flow` reads every `<p>`;
+ * `paired` keeps one side of each two-paragraph container (the usual
+ * side-by-side paragraph layout); `alternate` pairs consecutive paragraphs
+ * when the edition does not wrap the pair in its own container.
+ */
+function collectParagraphs(body: Element, options: EpubOptions): string[] {
+  const out: string[] = [];
+  const push = (value: string): void => {
+    const paragraph = applyReplacements(value, options.replacements);
+    if (paragraph) out.push(paragraph);
+  };
+  const skip = (element: Element): boolean =>
+    Boolean(options.skipLinkOnly) && isLinkOnly(element);
+
+  if (options.selector) {
+    for (const element of Array.from(body.querySelectorAll(options.selector))) {
+      if (skip(element)) continue;
+      for (const value of paragraphsFrom(element)) push(value);
+    }
+    return out;
+  }
+
+  if (options.layout === 'paired') {
+    const side = options.side ?? 'source';
+    const containers = options.pairSelector
+      ? Array.from(body.querySelectorAll(options.pairSelector))
+      : Array.from(body.querySelectorAll('*')).filter(
+          (element) => element.tagName !== 'P',
+        );
+    for (const container of containers) {
+      const direct = Array.from(container.children).filter(
+        (child) => child.tagName === 'P',
+      );
+      if (direct.length !== 2) continue;
+      const first = paragraphsFrom(direct[0]);
+      const second = paragraphsFrom(direct[1]);
+      if (first.length !== 1 || second.length !== 1) continue;
+      if (skip(direct[0]) || skip(direct[1])) continue;
+      push(side === 'source' ? first[0] : second[0]);
+    }
+    return out;
+  }
+
+  if (options.layout === 'alternate') {
+    const side = options.side ?? 'source';
+    const paragraphs = Array.from(body.querySelectorAll('p'))
+      .filter((element) => !skip(element))
+      .flatMap((element) => paragraphsFrom(element));
+    for (let index = 0; index + 1 < paragraphs.length; index += 2) {
+      push(side === 'source' ? paragraphs[index] : paragraphs[index + 1]);
+    }
+    return out;
+  }
+
+  for (const element of Array.from(body.querySelectorAll('p'))) {
+    if (skip(element)) continue;
+    for (const value of paragraphsFrom(element)) push(value);
+  }
+  return out;
+}
+
 function findOpf(files: Unzipped): string {
   const container = file(files, 'META-INF/container.xml');
   if (container) {
@@ -181,12 +272,7 @@ export async function readEpub(path: string, options: EpubOptions): Promise<Doc>
     const body = dom.window.document.body;
     if (!body) continue;
 
-    let paragraphs: string[] = [];
-    for (const paragraph of Array.from(body.querySelectorAll('p'))) {
-      paragraphs.push(
-        ...paragraphsFrom(paragraph).map((value) => applyReplacements(value, options.replacements)),
-      );
-    }
+    let paragraphs = collectParagraphs(body, options);
     if (paragraphs.length === 0) continue;
     if (chaptersToSkip > 0) {
       chaptersToSkip -= 1;

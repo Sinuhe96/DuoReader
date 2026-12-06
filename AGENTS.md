@@ -751,6 +751,19 @@ the gate. CI checks out full history because the build number is the commit coun
   source/target styling, and a source-only gap render. Vietnamese diacritics
   look decomposed in the Windows Chromium profile with the existing Vietnamese
   sample too, so that is a font/environment artifact, not a data defect.
+- Bilingual editions in one EPUB are supported by the `epub` adapter's
+  `layout`/`side`/`pair_selector`/`selector` fields (`ALIGNMENT.md` §6). Three
+  cases are built: *Le Petit Prince* (Kentauron dual-language, paired
+  `div.two-col`, 1,514 pairs, 76 flagged, 0 gaps after the Haiku review applied
+  `decisions.json` (3 regroups, 73 kept)), *Mademoiselle Fifi and Other
+  Stories* (e-artnow bilingual, separated French/English halves sliced by
+  `start_chapter`, 2,094 pairs, 684 flagged, 220 gaps), and *Sarrasine*
+  (PublishDrive bilingual, one content document alternating blue English
+  paragraphs and bare French paragraphs, `layout: "alternate"`, 705 pairs, 47
+  flagged, 0 gaps after the Haiku review applied 37 decisions (36 kept, 1
+  regroup)). The first pass flags pairs that span a paragraph boundary or have
+  a poor length ratio; the review pass resolves them. The generated ZIPs
+  are in `out/books/` (gitignored).
 - Known gaps: archive entry-count and decompressed-size caps from `DESIGN.md` §9
   are not implemented; Playwright covers Chromium, not iOS; bare text inside a
   pair container is still dropped (whitespace only in the sample); the `Aa`

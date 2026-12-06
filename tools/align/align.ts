@@ -280,18 +280,55 @@ function alignChapterParagraphs(
       : targetText && sourceQuote !== targetQuote
         ? 0.25
         : 0;
-    if (!sourceText || !targetText) return 0.2 + quotePenalty;
+    if (!sourceText || !targetText) return 0.6 + quotePenalty;
     const sourceParagraphs = new Set(left.slice(s, s + move.source).map((sentence) => sentence.paragraph));
     const targetParagraphs = new Set(right.slice(t, t + move.target).map((sentence) => sentence.paragraph));
+    const sourceStart =
+      move.source > 0 && (s === 0 || left[s - 1].paragraph !== left[s].paragraph);
+    const targetStart =
+      move.target > 0 && (t === 0 || right[t - 1].paragraph !== right[t].paragraph);
+    const sourceEnd =
+      move.source > 0 &&
+      (s + move.source >= left.length ||
+        left[s + move.source].paragraph !== left[s + move.source - 1].paragraph);
+    const targetEnd =
+      move.target > 0 &&
+      (t + move.target >= right.length ||
+        right[t + move.target].paragraph !== right[t + move.target - 1].paragraph);
+    // A paragraph boundary on one side must meet a boundary on the other:
+    // start-to-start, end-to-end, or the natural cross pairings (source end to
+    // target start, source start to target end). A boundary that meets the
+    // middle of a paragraph is a slip and pays; boundary-to-boundary is left
+    // to the content cost. Keep the stricter same-paragraph rule so paired
+    // editions, whose source and target paragraph indices match, do not move.
+    const crossParagraph =
+      left[s]?.paragraph !== right[t]?.paragraph ||
+      left[s + move.source - 1]?.paragraph !==
+        right[t + move.target - 1]?.paragraph;
+    const sourceBoundary = sourceStart || sourceEnd;
+    const targetBoundary = targetStart || targetEnd;
+    const edgePenalty =
+      move.source > 0 && move.target > 0
+        ? crossParagraph
+          ? (sourceBoundary && !targetBoundary ? 0.35 : 0) +
+            (targetBoundary && !sourceBoundary ? 0.35 : 0)
+          : (sourceStart !== targetStart ? 0.35 : 0) +
+            (sourceEnd !== targetEnd ? 0.35 : 0)
+        : 0;
     const boundaryPenalty =
-      (sourceParagraphs.size > 1 ? 0.35 : 0) + (targetParagraphs.size > 1 ? 0.35 : 0);
+      (sourceParagraphs.size > 1 ? 0.35 : 0) +
+      (targetParagraphs.size > 1 ? 0.35 : 0) +
+      edgePenalty;
+    const sourceSentences = left
+      .slice(s, s + move.source)
+      .map((sentence) => ({ text: sentence.text }));
+    const targetSentences = right
+      .slice(t, t + move.target)
+      .map((sentence) => ({ text: sentence.text }));
     return (
-      groupCost(
-        [{ text: sourceText }],
-        [{ text: targetText }],
-        expected,
-        0.2,
-      ) + boundaryPenalty + quotePenalty
+      groupCost(sourceSentences, targetSentences, expected, 0.2) +
+      boundaryPenalty +
+      quotePenalty
     );
   });
 

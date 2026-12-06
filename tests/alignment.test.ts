@@ -54,6 +54,40 @@ describe('alignment segmentation', () => {
       'Hmmm, let me think… that is it!"',
     ]);
   });
+
+  it('splits dialogue sentences joined by an em dash', () => {
+    expect(
+      splitSentences(
+        "— That's so very interesting, — said the little prince. — That's a real vocation at last. — And he glanced all around him at the geographer's planet. He had never seen such a majestic planet before.",
+        'en',
+      ),
+    ).toEqual([
+      "— That's so very interesting, — said the little prince.",
+      "— That's a real vocation at last.",
+      "— And he glanced all around him at the geographer's planet.",
+      'He had never seen such a majestic planet before.',
+    ]);
+    expect(
+      splitSentences(
+        '— Ça c’est bien intéressant, dit le petit prince. Ça c’est enfin un véritable métier ! » Et il jeta un coup d’œil autour de lui sur la planète du géographe. Il n’avait jamais vu encore une planète aussi majestueuse.',
+        'fr',
+      ),
+    ).toHaveLength(4);
+  });
+
+  it('keeps an embedded exclamation inside a quotation in one sentence', () => {
+    expect(
+      splitSentences(
+        'Il me répondit : « Ben ! Voyons ! » comme il s’agissait là d’une évidence.',
+        'fr',
+      ),
+    ).toEqual([
+      'Il me répondit : « Ben ! Voyons ! » comme il s’agissait là d’une évidence.',
+    ]);
+    expect(
+      splitSentences('He answered: — Oh, come on! — as if it was obvious.', 'en'),
+    ).toEqual(['He answered: — Oh, come on! — as if it was obvious.']);
+  });
 });
 
 describe('alignment', () => {
@@ -193,5 +227,31 @@ describe('alignment', () => {
       flags: [],
     });
     expect(paragraph.flags).toEqual([]);
+  });
+
+  it('crosses a target paragraph shifted by one sentence', () => {
+    const source = doc('fr', [
+      [
+        'Les bouteilles de cognac et de liqueurs passaient de main en main; et tous, renversés sur leurs chaises, absorbaient à petits coups répétés, en gardant au coin de la bouche le long tuyau courbé que terminait l’oeuf de faïence. Dès que leur verre était vide, ils le remplissaient avec un geste de lassitude résignée.',
+        'Un brouillard de fumée âcre les noyait, et ils semblaient s’enfoncer dans une ivresse endormie et triste, dans cette saoulerie morne des gens qui n’ont rien à faire.',
+      ],
+    ]);
+    const target = doc('en', [
+      [
+        'The bottles of brandy and of liqueur passed from hand to hand, and all sat back in their chairs and took repeated sips from their glasses, scarcely removing from their mouths the long, curved stems.',
+        'As soon as their glasses were empty they filled them again, with a gesture of resigned weariness. They were enveloped in a cloud of strong tobacco smoke, and seemed to be sunk in a state of drowsy, stupid intoxication.',
+      ],
+    ]);
+    const result = alignDocs('test', 'Test', 'Tester', source, target);
+    const pairs = result.chapters[0].paragraphs.flatMap((paragraph) => paragraph.pairs);
+    expect(pairs).toHaveLength(3);
+    expect(pairs.every((pair) => pair.source && pair.target)).toBe(true);
+    expect(pairs[0].source).toContain('Les bouteilles');
+    expect(pairs[0].target).toContain('The bottles');
+    expect(pairs[1].source).toContain('Dès que');
+    expect(pairs[1].target).toContain('As soon as');
+    expect(pairs[2].source).toContain('Un brouillard');
+    expect(pairs[2].target).toContain('They were enveloped');
+    expect(result.stats.gaps).toBe(0);
   });
 });

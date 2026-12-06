@@ -9,26 +9,35 @@ import { buildAligned } from './emit.ts';
 import type { Doc } from './model.ts';
 import { writeReview } from './review.ts';
 
-interface CaseSource {
-  kind: 'pdf-ocr' | 'pdf' | 'epub';
-  path: string;
-  lang?: string;
-  scale?: number;
-  page_starts?: number[];
-  titles?: string[];
-  replacements?: Record<string, string>;
-  max_chapters?: number;
-}
-
-interface CaseTarget {
-  kind: 'epub';
-  path: string;
+interface EpubSlice {
   lang?: string;
   skip_until?: string;
   start_chapter?: number;
   replacements?: Record<string, string>;
   titles?: string[];
   max_chapters?: number;
+  /** `paired` (two paragraphs per container) or `alternate` (consecutive). */
+  layout?: 'flow' | 'paired' | 'alternate';
+  /** Which side to keep when one EPUB holds both editions. */
+  side?: 'source' | 'target';
+  /** Restrict paired extraction to these containers. */
+  pair_selector?: string;
+  /** Read only these elements as paragraphs. */
+  selector?: string;
+  /** Drop navigation paragraphs that consist of a link and nothing else. */
+  skip_link_only?: boolean;
+}
+
+interface CaseSource extends EpubSlice {
+  kind: 'pdf-ocr' | 'pdf' | 'epub';
+  path: string;
+  scale?: number;
+  page_starts?: number[];
+}
+
+interface CaseTarget extends EpubSlice {
+  kind: 'epub';
+  path: string;
 }
 
 interface CaseFile {
@@ -41,13 +50,36 @@ interface CaseFile {
   target: CaseTarget;
 }
 
+function epubOptions(
+  slice: EpubSlice,
+  fallbackLang: string,
+): Parameters<typeof readEpub>[1] {
+  return {
+    lang: slice.lang ?? fallbackLang,
+    startChapter: slice.start_chapter,
+    skipUntil: slice.skip_until,
+    maxChapters: slice.max_chapters,
+    replacements: slice.replacements,
+    layout: slice.layout,
+    side: slice.side,
+    pairSelector: slice.pair_selector,
+    selector: slice.selector,
+    skipLinkOnly: slice.skip_link_only,
+  };
+}
+
+function applyTitles(doc: Doc, titles?: string[]): void {
+  if (!titles) return;
+  doc.chapters.forEach((chapter, index) => {
+    const title = titles[index];
+    if (title) chapter.label = title;
+  });
+}
+
 async function extract(source: CaseSource, workDir: string, forceOcr: boolean): Promise<Doc> {
   const path = resolve(source.path);
   if (source.kind === 'epub') {
-    return readEpub(path, {
-      lang: source.lang ?? 'vi',
-      maxChapters: source.max_chapters,
-    });
+    return readEpub(path, epubOptions(source, 'vi'));
   }
   const options: PdfOptions = {
     lang: source.lang ?? 'en',
@@ -75,19 +107,12 @@ async function main(): Promise<void> {
   const raw = JSON.parse(await readFile(casePath, 'utf8')) as CaseFile;
 
   const source = await extract(raw.source, outDir, forceOcr);
-  const target = await readEpub(resolve(raw.target.path), {
-    lang: raw.target.lang ?? raw.target_lang,
-    startChapter: raw.target.start_chapter,
-    skipUntil: raw.target.skip_until,
-    maxChapters: raw.target.max_chapters,
-    replacements: raw.target.replacements,
-  });
-  if (raw.target.titles) {
-    target.chapters.forEach((chapter, index) => {
-      const title = raw.target.titles?.[index];
-      if (title) chapter.label = title;
-    });
-  }
+  applyTitles(source, raw.source.titles);
+  const target = await readEpub(
+    resolve(raw.target.path),
+    epubOptions(raw.target, raw.target_lang),
+  );
+  applyTitles(target, raw.target.titles);
 
   const alignment = alignDocs(raw.id, raw.title, raw.author, source, target);
   const decisionsPath = explicitDecisions

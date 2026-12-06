@@ -65,6 +65,22 @@ function range(start: number, count: number): number[] {
   return Array.from({ length: count }, (_, index) => start + index);
 }
 
+/** The aligned sentence stream, which may cross an edition's paragraph edge. */
+function pairSentences(
+  pairs: AlignmentPair[],
+  side: 'source' | 'target',
+  lang: string,
+): string[] {
+  return pairs.flatMap((pair) => splitSentences(pair[side], lang));
+}
+
+function pairText(pairs: AlignmentPair[], side: 'source' | 'target'): string {
+  return pairs
+    .map((pair) => pair[side])
+    .filter(Boolean)
+    .join(' ');
+}
+
 function currentGroups(
   paragraph: AlignmentParagraph,
   sourceLang: string,
@@ -91,8 +107,16 @@ export function buildReviewFile(alignment: Alignment): ReviewFile {
   for (const chapter of alignment.chapters) {
     chapter.paragraphs.forEach((paragraph, paragraphIndex) => {
       if (!paragraph.pairs.some((pair) => pair.flags.length > 0)) return;
-      const source = splitSentences(paragraph.source, alignment.sourceLang);
-      const target = splitSentences(paragraph.target, alignment.targetLang);
+      const source = pairSentences(
+        paragraph.pairs,
+        'source',
+        alignment.sourceLang,
+      );
+      const target = pairSentences(
+        paragraph.pairs,
+        'target',
+        alignment.targetLang,
+      );
       const current = currentGroups(
         paragraph,
         alignment.sourceLang,
@@ -118,8 +142,8 @@ export function buildReviewFile(alignment: Alignment): ReviewFile {
         target,
         current,
         flags: paragraph.flags,
-        source_hash: hashText(paragraph.source),
-        target_hash: hashText(paragraph.target),
+        source_hash: hashText(pairText(paragraph.pairs, 'source')),
+        target_hash: hashText(pairText(paragraph.pairs, 'target')),
       });
     });
   }
@@ -216,18 +240,20 @@ function applyDecision(
   paragraph: AlignmentParagraph,
   decision: Decision,
 ): void {
-  if (decision.source_hash && decision.source_hash !== hashText(paragraph.source)) {
+  const sourceStream = pairText(paragraph.pairs, 'source');
+  const targetStream = pairText(paragraph.pairs, 'target');
+  if (decision.source_hash && decision.source_hash !== hashText(sourceStream)) {
     throw new Error(`${decision.key}: source_hash no longer matches the paragraph.`);
   }
-  if (decision.target_hash && decision.target_hash !== hashText(paragraph.target)) {
+  if (decision.target_hash && decision.target_hash !== hashText(targetStream)) {
     throw new Error(`${decision.key}: target_hash no longer matches the paragraph.`);
   }
   if (!Array.isArray(decision.groups) || decision.groups.length === 0) {
     throw new Error(`${decision.key}: groups must be a non-empty array.`);
   }
 
-  const source = splitSentences(paragraph.source, alignment.sourceLang);
-  const target = splitSentences(paragraph.target, alignment.targetLang);
+  const source = pairSentences(paragraph.pairs, 'source', alignment.sourceLang);
+  const target = pairSentences(paragraph.pairs, 'target', alignment.targetLang);
   let sourceCursor = 0;
   let targetCursor = 0;
   const pairs: AlignmentPair[] = [];
@@ -258,8 +284,8 @@ function applyDecision(
   }
 
   paragraph.pairs = pairs;
-  paragraph.source = source.join(' ');
-  paragraph.target = target.join(' ');
+  paragraph.source = pairText(pairs, 'source');
+  paragraph.target = pairText(pairs, 'target');
   const flags = new Set<string>();
   for (const pair of pairs) for (const flag of pair.flags) flags.add(flag);
   if (pairs.every((pair) => !pair.target)) flags.add('gap');
