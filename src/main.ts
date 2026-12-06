@@ -6,6 +6,7 @@ import { markTextRange } from './reader/marks';
 import { parseBePubZip } from './reader/parse';
 import { blockParagraph, ipaPinyinLang, paragraphIpaPinyin, type PairRange } from './reader/paragraph';
 import { chapterForPair, firstPairId, progressAt, textPairId } from './reader/position';
+import { chapterText } from './reader/share';
 import {
   formatReadingTime,
   localDateKey,
@@ -598,6 +599,130 @@ function openChapters(): void {
   dialog.showModal();
   heading.focus();
   list.querySelector('.current')?.scrollIntoView({ block: 'center' });
+}
+
+/**
+ * Hand the open chapter to another app as plain text — a TTS reader, Notes,
+ * Mail. One language per share, because a voice reads one: the sheet offers the
+ * book's source and its translation separately, never both at once, and never
+ * the IPA line (a pronunciation key is not prose).
+ *
+ * The system share sheet is the only path to an arbitrary installed app, and
+ * `navigator.share` must be called inside the tap that asked for it — so the
+ * tap that picks a language calls it directly instead of building a payload
+ * first. Where the API is absent or refuses the text, the same text goes to the
+ * clipboard and the sheet says so, rather than failing silently.
+ */
+function openShare(): void {
+  if (!book || !chapter || document.querySelector('.share-dialog[open]')) return;
+  const activeBook = book;
+  const activeChapter = chapter;
+
+  const dialog = document.createElement('dialog');
+  dialog.className = 'settings-dialog share-dialog';
+  dialog.setAttribute('aria-labelledby', 'share-title');
+
+  const heading = document.createElement('h2');
+  heading.id = 'share-title';
+  heading.textContent = 'Share chapter';
+  heading.tabIndex = -1;
+
+  const lead = document.createElement('p');
+  lead.className = 'share-lead';
+
+  const options = [
+    { side: 'source' as const, lang: activeBook.sourceLang },
+    { side: 'target' as const, lang: activeBook.targetLang },
+  ]
+    .filter((entry) => entry.lang && entry.lang !== 'und')
+    .map((entry) => ({ ...entry, text: chapterText(activeChapter, entry.side).trim() }))
+    .filter((entry) => entry.text.length > 0);
+
+  const status = document.createElement('p');
+  status.className = 'share-status';
+  status.setAttribute('role', 'status');
+
+  dialog.append(heading);
+  if (options.length === 0) {
+    lead.textContent = 'This chapter has no text to share.';
+    dialog.append(lead);
+  } else {
+    lead.textContent = `${activeChapter.label} · sent as plain text, to the app you pick`;
+    dialog.append(lead);
+    for (const option of options) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'share-option';
+      button.dataset.side = option.side;
+      button.textContent = `Share ${languageName(option.lang)}`;
+      button.addEventListener('click', () => {
+        void deliverChapter(
+          `${activeBook.title} — ${activeChapter.label}`,
+          option.text,
+          status,
+          dialog,
+        );
+      });
+      dialog.append(button);
+    }
+  }
+  dialog.append(status);
+
+  const done = document.createElement('button');
+  done.type = 'button';
+  done.className = 'settings-close';
+  done.textContent = 'Done';
+  done.addEventListener('click', () => dialog.close());
+  dialog.append(done);
+
+  dialog.addEventListener('cancel', (event) => {
+    event.preventDefault();
+    dialog.close();
+  });
+  dialog.addEventListener('click', (event) => {
+    if (event.target === dialog) dialog.close();
+  });
+  dialog.addEventListener('close', () => {
+    dialog.remove();
+  });
+  document.body.append(dialog);
+  dialog.showModal();
+  heading.focus();
+}
+
+/**
+ * Send one payload to the system share sheet, falling back to the clipboard.
+ * `navigator.share` resolves when the reader sends the text and rejects with
+ * `AbortError` when they dismiss the sheet; a missing or refused share leaves
+ * the sheet open with the copied text instead of losing the chapter.
+ */
+async function deliverChapter(
+  title: string,
+  text: string,
+  status: HTMLElement,
+  dialog: HTMLDialogElement,
+): Promise<void> {
+  const report = (message: string, tone: 'success' | 'error'): void => {
+    status.textContent = message;
+    status.dataset.tone = tone;
+  };
+  if (typeof navigator.share === 'function') {
+    try {
+      await navigator.share({ title, text });
+      dialog.close();
+      return;
+    } catch (cause) {
+      if (cause instanceof DOMException && cause.name === 'AbortError') return;
+      console.warn('Could not open the share sheet; copying instead.', cause);
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+    report('Copied — paste it into the app that reads aloud.', 'success');
+  } catch (cause) {
+    console.warn('Could not copy the chapter.', cause);
+    report('This device could not share or copy the chapter.', 'error');
+  }
 }
 
 function downloadCsv(fileName: string, body: string): void {
@@ -2933,6 +3058,32 @@ function renderReader(options: { eagerImages?: boolean } = {}): void {
   chaptersButton.setAttribute('aria-label', 'Chapter list');
   chaptersButton.addEventListener('click', openChapters);
 
+  /* Glyph-only: the bordered square with an arrow leaving it is the system
+     share shape, and the reading bar has no room for a word between `Chapters`
+     and `Aa`. Drawn, not typed, so the mark is the same in every font. */
+  const shareButton = document.createElement('button');
+  shareButton.type = 'button';
+  shareButton.className = 'share-button';
+  shareButton.setAttribute('aria-label', 'Share this chapter as text');
+  shareButton.title = 'Share this chapter as text';
+  const shareGlyph = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  shareGlyph.setAttribute('viewBox', '0 0 20 20');
+  shareGlyph.setAttribute('width', '18');
+  shareGlyph.setAttribute('height', '18');
+  shareGlyph.setAttribute('fill', 'none');
+  shareGlyph.setAttribute('stroke', 'currentColor');
+  shareGlyph.setAttribute('stroke-width', '1.6');
+  shareGlyph.setAttribute('stroke-linecap', 'round');
+  shareGlyph.setAttribute('stroke-linejoin', 'round');
+  shareGlyph.setAttribute('aria-hidden', 'true');
+  const box = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  box.setAttribute('d', 'M6 7H4.5v10h11V7H14');
+  const arrow = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  arrow.setAttribute('d', 'M10 12.5V2.5M6.5 6L10 2.5 13.5 6');
+  shareGlyph.append(box, arrow);
+  shareButton.append(shareGlyph);
+  shareButton.addEventListener('click', openShare);
+
   const settingsButton = document.createElement('button');
   settingsButton.type = 'button';
   settingsButton.className = 'settings-button';
@@ -2947,7 +3098,7 @@ function renderReader(options: { eagerImages?: boolean } = {}): void {
   library.setAttribute('aria-label', 'Back to library');
   library.addEventListener('click', () => void leaveReader());
 
-  controls.append(chaptersButton, settingsButton, library);
+  controls.append(chaptersButton, shareButton, settingsButton, library);
   const bar = document.createElement('div');
   bar.className = 'topbar-inner';
   bar.append(heading, controls);

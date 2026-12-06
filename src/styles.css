@@ -406,6 +406,20 @@ input {
   font-size: 1rem;
 }
 
+/* The share control is its own glyph: a 44 px square holding a drawn arrow
+   leaving a box, the system share shape, without stealing a word's width. */
+.controls .share-button {
+  display: inline-flex;
+  min-width: var(--tap-target);
+  align-items: center;
+  justify-content: center;
+  padding: 0 0.35rem;
+}
+
+.controls .share-button svg {
+  display: block;
+}
+
 /* A modal sheet owns the gesture. The guarantee is structural: the viewport
    cannot scroll (see `html` above), so the story behind a top-layer dialog is
    unreachable by a gesture. The sheet scrolls on its own, and a pan that
@@ -966,6 +980,54 @@ html:has(dialog[open]) .topbar {
   margin-top: 0;
 }
 
+/* --- Share chapter: one tap target per language, then a note --------------- */
+
+.share-lead {
+  margin: 0 0 0.75rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+.share-option {
+  display: block;
+  width: 100%;
+  min-height: var(--tap-target);
+  margin-top: 0.5rem;
+  padding: 0 0.9rem;
+  border: 1px solid var(--fg);
+  border-radius: 0.55rem;
+  background: var(--fg);
+  color: var(--bg);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.share-option:active {
+  opacity: 0.85;
+}
+
+.share-status {
+  margin: 0.6rem 0 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.share-status[data-tone='success'] {
+  color: var(--accent);
+}
+
+.share-status[data-tone='error'] {
+  color: var(--error-fg);
+}
+
+.share-status:empty {
+  margin: 0;
+}
+
 .update-toast {
   position: fixed;
   z-index: 20;
@@ -1235,7 +1297,9 @@ figure img {
 
   .controls {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
+    /* Four controls now: `Chapters` takes the free column and the rest size
+       to their labels, so the row still fits 390 px without wrapping. */
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
     flex-basis: 100%;
     gap: 0.4rem;
   }

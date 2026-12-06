@@ -2,7 +2,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 
-import { makeBookZip, makeLongZip } from './book-fixture';
+import { makeBookZip, makeLongZip, makeParagraphZip } from './book-fixture';
 
 /** The app is a scroll pane; the viewport never scrolls. */
 async function appScroll(page: Page): Promise<number> {
@@ -247,6 +247,39 @@ test('the learning sheet owns its gesture too', async ({ page }, testInfo) => {
   await page.mouse.click(line.x + line.width / 2, line.y + line.height / 2);
 
   const dialog = page.locator('.learning-dialog');
+  await expect(dialog).toBeVisible();
+
+  const before = await appScroll(page);
+  const heading = await dialog.locator('h2').boundingBox();
+  expect(heading).not.toBeNull();
+  if (!heading) return;
+  const blank = { x: heading.x + heading.width / 2, y: heading.y + heading.height / 2 };
+
+  const overflows = await dialog.evaluate(
+    (element) => element.scrollHeight - element.clientHeight > 1,
+  );
+  const prevented = await syntheticDrag(page, blank, { x: blank.x, y: blank.y - 200 });
+  expect(prevented.length).toBeGreaterThan(0);
+  if (overflows) {
+    expect(prevented.some((cancelled) => !cancelled)).toBe(true);
+  } else {
+    expect(prevented.every(Boolean)).toBe(true);
+  }
+  expect(await appScroll(page)).toBe(before);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
+
+test('the share sheet owns its gesture too', async ({ page }, testInfo) => {
+  const fixturePath = testInfo.outputPath('share.epub');
+  await mkdir(dirname(fixturePath), { recursive: true });
+  await writeFile(fixturePath, makeParagraphZip());
+
+  await page.goto('./');
+  await page.locator('input[type="file"]').setInputFiles(fixturePath);
+  await expect(page.locator('[data-pair-id="10:0:18"]')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Share this chapter as text' }).click();
+  const dialog = page.locator('.share-dialog');
   await expect(dialog).toBeVisible();
 
   const before = await appScroll(page);

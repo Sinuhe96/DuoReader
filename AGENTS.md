@@ -34,6 +34,7 @@ compact. Add new documents to the table above.
 | `src/reader/words.ts` | `wordAt(text, offset, lang)` (`Intl.Segmenter`), `adjacentWords`/`extendWordRange` for phrase ranges, `pairTextMap` (pair string ↔ DOM runs, breaks included), `glossAt` (overlap then exact term) and `glossSpanAt` (longest covering gloss), `countWords`; pure, unit-tested |
 | `src/reader/vocabulary.ts` | Words screen logic: `groupVocabulary` (one group per language pair, largest first, newest-first rows), `filterVocabulary`, `statusCounts`, `languageName`/`pairTitle`, `vocabularyCsv` (Anki field order), `vocabularyFileName`; pure, unit-tested |
 | `src/reader/position.ts` | `textPairId`, `firstPairId` (pairs first, then a plain chapter's first text block), `chapterForPair` (pair id → owning chapter, text passages included), `progressAt` — pair-based progress |
+| `src/reader/share.ts` | `chapterText(chapter, 'source' \| 'target')` — one chapter as plain text for another app: one paragraph per block, one language per share, translation skips untranslated pairs, IPA excluded; pure, unit-tested |
 | `src/reader/settings.ts` | Defaults, normalization, themes, `DISPLAY_MODES`, `LANGUAGE_MODES`, `LANGUAGE_ORDERS`, `IPA_PINYIN_MODES`, `resolveTheme`, `THEME_COLORS`, `THEME_HINT_KEY` |
 | `src/reader/reading-time.ts` | Session minutes (rounded-up span plus the grace minute), `localDateKey`, `formatReadingTime`; pure, unit-tested |
 | `src/reader/fonts.json` | Font catalog (`id`, `label`, `stack`, `default`) |
@@ -370,10 +371,23 @@ the gate. CI checks out full history because the build number is the commit coun
 
 ## 7. Current state (2026-12-06)
 
-- Version 0.24.1; display modes, inline runs, the three language modes,
-  language order, IPA/pinyin, reading time, and the L0–L2 Words screen and word card
-  are in the app code; latest pushes may be ahead of the deployed build shown in
-  the Library tag.
+- Version 0.25.0; display modes, inline runs, the three language modes,
+  language order, IPA/pinyin, reading time, chapter sharing, and the L0–L2 Words
+  screen and word card are in the app code; latest pushes may be ahead of the
+  deployed build shown in the Library tag.
+- 0.25.0 lets a chapter leave the app as plain text: the reading bar's share
+  glyph opens a sheet offering the chapter in one language at a time (source or
+  translation), `navigator.share` hands it to the system share sheet so an
+  external TTS reader can read it aloud, and a device without the share sheet
+  copies it instead with a visible note. `chapterText` in
+  `src/reader/share.ts` is the contract: one paragraph per block, translation
+  skips pairs the edition never translated, IPA/pinyin excluded (a
+  pronunciation key is not prose), images dropped. One language per share
+  because a voice reads one — reading both would double the audio.
+  `share.spec.ts` covers the payload, the glyph bar at 390 px, and the
+  clipboard fallback in Chromium and WebKit; `sheet-scroll.spec.ts` gains the
+  share sheet. Not device-verified; `navigator.share` in an installed Home
+  Screen app needs the phone check (`DESIGN.md` §22).
 - 0.21.0 renames the product to **Linguet** with the description
   "Your offline-first bilingual reading companion" and replaces every PWA icon
   with the generated set: `public/icons/icon-<size>.png` (72–512, `any`),
@@ -672,9 +686,10 @@ the gate. CI checks out full history because the build number is the commit coun
   IPA/pinyin line is emitted. Imported in Chromium at 390×844: title pair, all
   eight images at their anchors, both chapters, and the glossary render. Not
   device-verified.
-- The top bar offers `Chapters`, `Aa`, `Library`; the chapter list is a sheet
-  (`chapters.spec.ts`), so the reading screen names no chapter and an in-text
-  heading never appears twice. Shipped in 0.11.0.
+- The top bar offers `Chapters`, a share glyph, `Aa`, `Library`; the chapter
+  list is a sheet (`chapters.spec.ts`), so the reading screen names no chapter
+  and an in-text heading never appears twice. Shipped in 0.11.0; the share glyph
+  joined in 0.25.0 (below).
 - Storage ownership is now written down and pinned (`DESIGN.md` §19,
   `state-contract.spec.ts`): a re-import keeps all eight reader settings and the
   reading position, and a position resolves by pair id before chapter index.

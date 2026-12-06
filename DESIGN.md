@@ -663,3 +663,45 @@ session straddling midnight is credited to the day it ends. An app switch costs
 one grace minute even if the reader returns without reading. These are accepted
 for a personal log; anything more precise needs per-second events and a
 background timer the platform does not guarantee in a PWA.
+
+## 22. Sharing a chapter
+
+An external TTS reader is one of the few jobs the app does not do itself, and
+the platform's own path is the share sheet: on iOS it lists every app that
+accepts text, so a chapter can reach Voice Dream, Speechify, Notes, or Mail
+without the app knowing any of them. The whole book is never offered — a
+chapter is what a voice reads in one sitting, and the rest is a different task.
+
+**What leaves.** `chapterText` (`src/reader/share.ts`) builds one language at a
+time: source or translation, never both (a voice reads one; both would double
+the audio), never the IPA/pinyin line (a pronunciation key is not prose), and
+never an image. One paragraph per block, blank line between paragraphs, a `<br>`
+as a break whose trailing space it consumes. The translation omits a pair the
+edition never translated instead of padding it with the source; a text-only
+block exists only on the source side. This is the reader's normalized model, not
+the XHTML, so the text is exactly what the reading screen shows minus markup.
+
+**The control.** A glyph-only button in the reading bar — a drawn arrow leaving
+a box, the system share shape — because the bar has no room for another word at
+390 px next to `Chapters`, `Aa`, and `Library`. It opens a sheet with one button
+per available language (`Share German`, `Share English`), a lead line naming the
+chapter, and `Done`; a chapter of illustrations says it has no text instead of
+sharing an empty payload. The sheet is a `<dialog>` and inherits §20: the
+viewport cannot scroll, so a drag on it cannot move the story.
+
+**Delivery.** `navigator.share({ title, text })` is called from the language
+button's own click, because the API requires a user gesture — no pre-built
+payload, no async gap. It is the only route to an arbitrary installed app. A
+dismissed sheet (`AbortError`) is not an error and says nothing. Where the API
+is absent, or refuses the payload, the same text goes to `navigator.clipboard`
+and the sheet reports `Copied — paste it into the app that reads aloud.` and
+stays open; if even that fails it says so. Nothing is stored, and no network
+request is made — invariant 2 holds; the receiving app's own behaviour is the
+reader's choice.
+
+**Known limits.** Share text only (no files): a TTS app that accepts text is the
+target, and the clipboard path covers the rest. iOS Home Screen apps are the
+configuration that matters and the one CI cannot check — Playwright stubs
+`navigator.share`, so the payload and the fallback are pinned but the platform
+sheet itself needs the device check. WebKit is covered too: the suite asserts
+the payload and the fallback in both engines.
