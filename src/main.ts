@@ -1524,6 +1524,8 @@ async function renderLibrary(error?: string): Promise<void> {
   }
 
   app.replaceChildren(screen);
+  // Back to the app's own language: the shelf is chrome, not book text.
+  document.documentElement.lang = 'en';
 }
 
 function renderImporting(fileName: string): void {
@@ -3118,6 +3120,9 @@ function renderReader(options: { eagerImages?: boolean } = {}): void {
 
   const meta = document.createElement('p');
   meta.className = 'meta';
+  // Diagnostics are chrome: reading the page aloud must speak the story, not
+  // the parser's version tag in the wrong voice.
+  meta.lang = 'en';
   meta.textContent = [
     `v${BUILD_INFO.version}`,
     `${book.sourceLang} → ${book.targetLang}`,
@@ -3125,11 +3130,14 @@ function renderReader(options: { eagerImages?: boolean } = {}): void {
     `${book.stats.imageBlocks} image blocks`,
     `${book.stats.textOnlyBlocks} source-only`,
   ].join(' · ');
+  meta.setAttribute('aria-hidden', 'true');
   main.append(meta);
 
   if (book.warnings.length > 0) {
     const warnings = document.createElement('ul');
     warnings.className = 'warnings';
+    warnings.lang = 'en';
+    warnings.setAttribute('aria-hidden', 'true');
     for (const warning of book.warnings) {
       const item = document.createElement('li');
       item.textContent = warning;
@@ -3231,6 +3239,8 @@ function renderReader(options: { eagerImages?: boolean } = {}): void {
   const end = document.createElement('p');
   end.className = 'chapter-end';
   end.textContent = 'End of chapter';
+  end.lang = 'en';
+  end.setAttribute('aria-hidden', 'true');
   main.append(end);
 
   const currentIndex = chapter.index;
@@ -3248,6 +3258,17 @@ function renderReader(options: { eagerImages?: boolean } = {}): void {
   }
 
   app.replaceChildren(header, main);
+  // The document's own language is the page a screen reader or an OS reader
+  // (`Speak Screen`) picks its voice from before it reaches the first line.
+  // A fixed `lang="en"` made every book read in English. The primary visible
+  // line decides — `Languages` and `Order` change which line leads, so a
+  // translation-only book reads in the translation — and each line still
+  // carries its own tag, so both languages stay correct below that.
+  const targetLeads =
+    settings.languages === 'target' ||
+    (settings.languages === 'both' && settings.languageOrder === 'target-first');
+  document.documentElement.lang =
+    (targetLeads ? book.targetLang : book.sourceLang) || 'und';
 }
 
 /**

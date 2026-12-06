@@ -371,10 +371,24 @@ the gate. CI checks out full history because the build number is the commit coun
 
 ## 7. Current state (2026-12-06)
 
-- Version 0.25.0; display modes, inline runs, the three language modes,
+- Version 0.25.1; display modes, inline runs, the three language modes,
   language order, IPA/pinyin, reading time, chapter sharing, and the L0–L2 Words
   screen and word card are in the app code; latest pushes may be ahead of the
   deployed build shown in the Library tag.
+- 0.25.1 fixes the document language a page reader picks its voice from. The
+  shell shipped `<html lang="en">` and never changed it, so iOS `Speak Screen`
+  and Safari `Read Aloud` read a Vietnamese or German chapter in an English
+  voice — the per-line `lang` tags were right, but they only apply to a reader
+  that switches voice per element, which the OS readers do not. `renderReader`
+  now sets `documentElement.lang` to the primary visible line's language
+  (`Languages` and `Order` decide which line that is, so a translation-only
+  book speaks the translation) and `renderLibrary` puts it back to `en`. The
+  chapter's chrome — the version/pairs meta line, parser warnings, `End of
+  chapter` — is tagged `en` and `aria-hidden`, so it never reads as story text.
+  `language-tags.spec.ts` pins the document tag on the shelf, in the reader,
+  and after returning, plus the per-line tags, in Chromium and WebKit. Device
+  check confirms sharing itself on iPhone (ElevenReader reads both languages
+  correctly; the OS page reader cannot, which is why the tag matters).
 - 0.25.0 lets a chapter leave the app as plain text: the reading bar's share
   glyph opens a sheet offering the chapter in one language at a time (source or
   translation), `navigator.share` hands it to the system share sheet so an

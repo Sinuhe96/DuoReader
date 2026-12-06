@@ -705,3 +705,20 @@ configuration that matters and the one CI cannot check — Playwright stubs
 `navigator.share`, so the payload and the fallback are pinned but the platform
 sheet itself needs the device check. WebKit is covered too: the suite asserts
 the payload and the fallback in both engines.
+
+### The document language
+
+A page reader that speaks the whole page — VoiceOver's `Speak Screen`, Safari's
+`Read Aloud` — chooses one voice from the document's language and then reads
+every line in it. Per-line `lang` tags do not help it: they apply only to a
+reader that switches voice per element. So the reading screen sets
+`document.documentElement.lang` to the **primary visible line's** language on
+every repaint: the target when `Languages` is `Translation only`, or `Both` with
+`Order` at `Translation first`; the source otherwise. The shelf puts `en` back.
+The chapter's chrome (the version/pairs meta line, parser warnings, `End of
+chapter`) is `lang="en"` and `aria-hidden`, so it never reads as story text.
+
+Consequence for a bilingual page: an OS page reader still alternates the two
+voices by line, and only the document voice is guaranteed correct — which is why
+share-as-text (§22) is the reliable path to a single-language TTS app. The
+document tag fixes the wrong-voice-first-line case, not the mixing itself.
