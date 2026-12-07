@@ -368,13 +368,29 @@ the gate. CI checks out full history because the build number is the commit coun
    against it.
 8. Never add tests that only assert wiring, echoes, or source text. Test
    contracts: normalization, migration, position, parsing, export.
+9. Any command a human types follows `skill://user-facing-cli` (global skill).
+   In practice: parse options independently of positionals, resolve relative
+   paths against the case/output directory rather than silently against the
+   cwd, accept the shortest form the docs show, print usage on `--help`, and
+   fail with a named message instead of a stack trace. Shared grammar and path
+   helpers live in `tools/lib/cli.ts`; import them instead of slicing `argv` in
+   a new entry point.
 
 ## 7. Current state (2026-12-07)
 
-- Version 0.25.2; display modes, inline runs, the three language modes,
+- Version 0.25.3; display modes, inline runs, the three language modes,
   language order, IPA/pinyin, reading time, chapter sharing, and the L0–L2 Words
   screen and word card are in the app code; latest pushes may be ahead of the
   deployed build shown in the Library tag.
+- 0.25.3 moves argument grammar and path resolution to `tools/lib/cli.ts`.
+  Options may appear anywhere, `--name=value` equals `--name value`, `--`
+  ends option parsing, and `--help`/`-h` prints usage; unknown options and
+  missing values are errors. A bare filename resolves in the case directory,
+  an absolute or already-existing path stays as typed. `readText`/`readJson`
+  name the file and distinguish missing from malformed; section splitting
+  strips a BOM and accepts CRLF. `tests/cli.test.ts` covers the grammar and
+  paths; the text CLI spawn test still covers the shortest command. Human-facing
+  tools follow `skill://user-facing-cli`.
 - 0.25.2 makes `npm run text` parse options as options. `apply <case>
   --target de` no longer opens a file named `--target`; the rows path defaults
   to `<case>/rows.jsonl`, a bare name resolves inside the case, and the rows

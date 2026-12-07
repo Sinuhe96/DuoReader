@@ -7,6 +7,10 @@ Turns an EPUB chapter into a **plain-text skeleton** the translator can work on
 without markup, then puts the formatting back from the translation's own
 punctuation. The translator never sees a tag; the tags are not lost either.
 
+Run every command from the repository root. In `npm run text -- …`, the `--`
+is npm's separator: leave one space on each side. The tool receives everything
+after it.
+
 ```
 npm run text -- extract "<epub>" "<chapter title>" out/text/<case> --target de
 npm run text -- apply   out/text/<case> [rows.jsonl] --target de
@@ -191,6 +195,9 @@ That is the whole reason a translator can rewrite a sentence completely and
 still get the italics back.
 
 ## 6. Commands
+
+Run from the repository root. Every option accepts both `--name value` and
+`--name=value`, and options may come before or after the positional arguments.
 
 ```bash
 # skeleton + prompt + prefilled refrains.jsonl

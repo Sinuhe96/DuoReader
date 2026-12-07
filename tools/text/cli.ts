@@ -18,12 +18,12 @@
  * The chapter argument is the NCX title (or an href substring), the same
  * matcher `epub-images` uses.
  */
-import { existsSync } from 'node:fs';
 import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname, isAbsolute, join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { unzipSync } from 'fflate';
 
 import { emitBook } from '../bepub/emit.ts';
+import { parseArgs as parseCliArgs, readJson, readText, resolveInputPath, splitSections } from '../lib/cli.ts';
 import { bindChapter, bindGlossary } from './bind.ts';
 import { extractSkeleton } from './extract.ts';
 import { promptText } from './prompt.ts';
@@ -37,13 +37,15 @@ import type { Refrain, Rows, Skeleton, Vocabulary } from './schema.ts';
 
 function usage(): string {
   return (
-    'Usage: npm run text -- extract <epub> <chapter> <out-dir> ' +
+    'Usage (from the repository root; the "--" is npm\'s separator):\n' +
+    '  npm run text -- extract <epub> <chapter> <out-dir> ' +
     '[--source <code>] [--target <code>] [--refrains <file>] [--brief <file>]\n' +
-    '       npm run text -- apply <out-dir> [rows] [--target <code>] [--vocabulary <file>] [--refrains <file>]\n' +
-    '         rows defaults to <out-dir>/rows.jsonl; a bare name is resolved there\n' +
-    '       npm run text -- build <out-dir> [rows] [--target <code>] [--vocabulary <file>]\n' +
-    '         [--title <text>] [--author <name>] [--out <zip>] [--refrains <file>]\n' +
-    '         [--glossary-source-title <text>] [--glossary-target-title <text>]'
+    '  npm run text -- apply <out-dir> [rows] [--target <code>] [--vocabulary <file>] [--refrains <file>]\n' +
+    '    rows defaults to <out-dir>/rows.jsonl; a bare name is resolved there\n' +
+    '  npm run text -- build <out-dir> [rows] [--target <code>] [--vocabulary <file>]\n' +
+    '    [--title <text>] [--author <name>] [--out <zip>] [--refrains <file>]\n' +
+    '    [--glossary-source-title <text>] [--glossary-target-title <text>]\n' +
+    'Both --name value and --name=value are accepted; options may precede or follow positionals.'
   );
 }
 
@@ -54,41 +56,18 @@ const VALUE_OPTIONS: Record<string, true> = {
   'glossary-source-title': true, 'glossary-target-title': true,
 };
 
+const SWITCHES: Record<string, true> = { force: true };
+
 interface CliArgs {
   positionals: string[];
   flags: Record<string, string>;
   force: boolean;
 }
 
-/**
- * Split options from positionals. The old `args[indexOf(flag) + 1]` approach
- * let `--target` be read as the rows path, and left flags in the positional
- * list, so `apply <dir> --target de` opened a file named `--target`.
- */
+/** Command meanings only; the token grammar lives in `tools/lib/cli.ts`. */
 function parseArgs(args: string[]): CliArgs {
-  const positionals: string[] = [];
-  const flags: Record<string, string> = {};
-  let force = false;
-  for (let index = 0; index < args.length; index += 1) {
-    const arg = args[index];
-    if (!arg.startsWith('--')) {
-      positionals.push(arg);
-      continue;
-    }
-    const name = arg.slice(2);
-    if (name === 'force') {
-      force = true;
-      continue;
-    }
-    if (!VALUE_OPTIONS[name]) throw new Error(`unknown option --${name}\n${usage()}`);
-    const value = args[index + 1];
-    if (value === undefined || value.startsWith('--')) {
-      throw new Error(`option --${name} needs a value\n${usage()}`);
-    }
-    flags[name] = value;
-    index += 1;
-  }
-  return { positionals, flags, force };
+  const parsed = parseCliArgs(args, { values: VALUE_OPTIONS, switches: SWITCHES, usage: usage() });
+  return { positionals: parsed.positionals, flags: parsed.flags, force: parsed.switches.force === true };
 }
 
 interface CasePaths {
@@ -113,29 +92,12 @@ function resolveCase(positionals: string[]): CasePaths | undefined {
   const rowsOnly = !second && /\.(json|jsonl)$/i.test(first);
   const outDir = rowsOnly ? dirname(first) : first;
   const rowsArg = second ?? (rowsOnly ? first : 'rows.jsonl');
-  let rowsPath: string;
-  if (isAbsolute(rowsArg)) rowsPath = rowsArg;
-  else if (/[\\/]/.test(rowsArg)) rowsPath = existsSync(rowsArg) ? rowsArg : join(outDir, rowsArg);
-  else rowsPath = join(outDir, rowsArg);
-  return { outDir, rowsPath };
-}
-
-async function loadSkeleton(outDir: string): Promise<Skeleton> {
-  try {
-    return JSON.parse(await readFile(join(outDir, 'skeleton.json'), 'utf8')) as Skeleton;
-  } catch {
-    throw new Error(`no skeleton.json in ${outDir}; run extract first`);
-  }
+  return { outDir, rowsPath: resolveInputPath(outDir, rowsArg) };
 }
 
 async function parseRowsFile(rowsPath: string, target: string): Promise<RowsFile> {
-  let source: string;
-  try {
-    source = await readFile(rowsPath, 'utf8');
-  } catch {
-    throw new Error(`rows file not found: ${rowsPath}`);
-  }
-  const sections = splitReturned(source);
+  const source = await readText(rowsPath, 'rows file');
+  const sections = splitSections(source, RETURNED_FILE, 'rows');
   return { ...parseRows(sections.rows, target), vocabulary: sections.vocabulary, refrains: sections.refrains };
 }
 
@@ -335,9 +297,9 @@ function parseRows(source: string, target: string): Pick<RowsFile, 'rows' | 'dup
 
 /**
  * The prompt asks the translator to start each returned file with a line that
- * is exactly its name, so one paste can hold several files. Split them here;
- * text before the first header is the rows, which is what a translator that
- * remembered the row block but not its header returns.
+ * is exactly its name, so one paste can hold several files. `splitSections`
+ * routes each block; text before the first header is the rows, which is what a
+ * translator that remembered the row block but not its header returns.
  */
 const RETURNED_FILE: Record<string, 'rows' | 'vocabulary' | 'refrains'> = {
   'rows.jsonl': 'rows',
@@ -345,34 +307,12 @@ const RETURNED_FILE: Record<string, 'rows' | 'vocabulary' | 'refrains'> = {
   'refrains.jsonl': 'refrains',
 };
 
-function splitReturned(source: string): { rows: string; vocabulary: string; refrains: string } {
-  const sections: Record<'rows' | 'vocabulary' | 'refrains', string[]> = {
-    rows: [],
-    vocabulary: [],
-    refrains: [],
-  };
-  let current = sections.rows;
-  for (const line of source.split(/\r?\n/)) {
-    const header = RETURNED_FILE[line.trim()];
-    if (header) {
-      current = sections[header];
-      continue;
-    }
-    current.push(line);
-  }
-  return {
-    rows: sections.rows.join('\n'),
-    vocabulary: sections.vocabulary.join('\n'),
-    refrains: sections.refrains.join('\n'),
-  };
-}
-
 async function applyCommand(args: string[]): Promise<void> {
   const { positionals, flags, force } = parseArgs(args);
   const paths = resolveCase(positionals);
   if (!paths) return;
   const { outDir, rowsPath } = paths;
-  const skeleton = await loadSkeleton(outDir);
+  const skeleton = await readJson<Skeleton>(join(outDir, 'skeleton.json'), 'skeleton');
   const target = flags.target ?? 'xx';
   const parsed = await parseRowsFile(rowsPath, target);
   for (const id of parsed.duplicates) {
@@ -410,7 +350,7 @@ async function buildCommand(args: string[]): Promise<void> {
   const paths = resolveCase(positionals);
   if (!paths) return;
   const { outDir, rowsPath } = paths;
-  const skeleton = await loadSkeleton(outDir);
+  const skeleton = await readJson<Skeleton>(join(outDir, 'skeleton.json'), 'skeleton');
   const target = flags.target ?? 'xx';
   const parsed = await parseRowsFile(rowsPath, target);
   for (const id of parsed.duplicates) {
@@ -562,6 +502,10 @@ function applyReport(
 
 async function main(): Promise<void> {
   const [command, ...rest] = process.argv.slice(2);
+  if (command === 'help' || command === '--help' || command === '-h' || rest.includes('--help') || rest.includes('-h')) {
+    console.log(usage());
+    return;
+  }
   if (command === 'extract') await extractCommand(rest);
   else if (command === 'apply') await applyCommand(rest);
   else if (command === 'build') await buildCommand(rest);
