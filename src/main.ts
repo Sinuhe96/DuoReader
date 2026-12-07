@@ -49,6 +49,7 @@ import {
   type ReadingPosition,
   type ReadingTime,
   type VocabularyEntry,
+  type VocabularyStatus,
 } from './reader/types';
 import {
   addReadingTime,
@@ -66,6 +67,7 @@ import {
   listPositions,
   listReadingTimes,
   listVocabulary,
+  listVocabularyForPair,
   loadBook,
   loadSettings,
   markVocabularyExported,
@@ -74,14 +76,18 @@ import {
   savePosition,
   saveSettings,
   saveVocabularyEntry,
+  saveVocabularyStatus,
   type LibraryBook,
 } from './storage/library';
 import {
   filterVocabulary,
+  findDuplicateVocabulary,
   groupVocabulary,
   languageName,
+  mergeVocabularyEntry,
   pairCodes,
   pairTitle,
+  READER_STATUSES,
   statusCounts,
   VOCABULARY_STATUSES,
   vocabularyCsv,
@@ -1234,12 +1240,9 @@ function openWords(): void {
     title.tabIndex = -1;
     title.textContent = entry.term;
 
-    const status = VOCABULARY_STATUSES.find((candidate) => candidate.id === entry.status);
     const meta = document.createElement('p');
     meta.className = 'words-lead';
-    meta.textContent = [status?.label ?? entry.status, entry.bookTitle, entry.chapterLabel]
-      .filter(Boolean)
-      .join(' · ');
+    meta.textContent = [entry.bookTitle, entry.chapterLabel].filter(Boolean).join(' · ');
 
     const context = document.createElement('div');
     context.className = 'words-context';
@@ -1276,6 +1279,68 @@ function openWords(): void {
     const noteBox = document.createElement('div');
     noteBox.className = 'words-detail-notes';
     body.append(noteBox);
+
+    // The reader's own judgement: `New` → `Learning` → `Known`. `Exported` is
+    // not offered — the CSV writes it — and a status change keeps the card's
+    // export date, so the deck still knows it went out.
+    const statusLabel = document.createElement('p');
+    statusLabel.className = 'words-detail-label';
+    statusLabel.textContent = 'Status';
+    const statusRow = document.createElement('div');
+    statusRow.className = 'words-detail-status';
+    statusRow.setAttribute('role', 'group');
+    statusRow.setAttribute('aria-label', 'Status');
+    const statusLine = document.createElement('p');
+    statusLine.className = 'words-status-line';
+    statusLine.setAttribute('role', 'status');
+    statusLine.setAttribute('aria-live', 'polite');
+    let currentStatus = entry.status;
+
+    const paintStatus = (): void => {
+      for (const button of statusRow.querySelectorAll('button')) {
+        button.setAttribute(
+          'aria-pressed',
+          String(button.dataset.status === currentStatus),
+        );
+      }
+    };
+
+    const setStatus = async (next: VocabularyStatus): Promise<void> => {
+      const previous = currentStatus;
+      if (next === previous) return;
+      currentStatus = next;
+      entry.status = next;
+      paintStatus();
+      statusLine.textContent = '';
+      delete statusLine.dataset.tone;
+      try {
+        await saveVocabularyStatus(entry.id, next);
+        // The card's own copy keeps Back honest: the list re-reads nothing.
+        entries = entries.map((row) => (row.id === entry.id ? { ...row, status: next } : row));
+        groups = groupVocabulary(entries);
+        statusLine.textContent = `Marked ${next} ✓`;
+        statusLine.dataset.tone = 'success';
+      } catch (cause) {
+        console.warn('Could not save this word’s status.', cause);
+        currentStatus = previous;
+        entry.status = previous;
+        paintStatus();
+        statusLine.textContent = 'Could not save the status.';
+        statusLine.dataset.tone = 'error';
+      }
+    };
+
+    for (const candidate of READER_STATUSES) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'words-chip';
+      button.dataset.status = candidate.id;
+      button.textContent = candidate.label;
+      button.addEventListener('click', () => void setStatus(candidate.id));
+      statusRow.append(button);
+    }
+    paintStatus();
+    body.append(statusLabel, statusRow, statusLine);
 
     const foot = document.createElement('div');
     foot.className = 'words-foot';
@@ -2902,8 +2967,21 @@ async function openLearning(
         if (!record.glossId) record.glossId = gloss.id;
       }
 
-      await saveVocabularyEntry(record);
-      saved = record;
+      // One card per headword per deck: a second occurrence of the same base
+      // form moves the card's sentence to this one instead of adding a row.
+      // Read by the deck index, so this costs one query, not the whole store.
+      let toWrite = record;
+      if (!existingEntry) {
+        const deck = await listVocabularyForPair(
+          record.sourceLang,
+          record.targetLang,
+        );
+        const duplicate = findDuplicateVocabulary(deck, record);
+        if (duplicate) toWrite = mergeVocabularyEntry(duplicate, record);
+      }
+
+      await saveVocabularyEntry(toWrite);
+      saved = toWrite;
       showStatus('Saved ✓', 'success');
     } catch (cause) {
       console.warn('Could not save the word.', cause);

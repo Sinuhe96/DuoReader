@@ -7,8 +7,10 @@ It is a decision document first and an implementation plan second.
 **Status:** L0 shipped in 0.15.0; L1 shipped in 0.16.0, its vocabulary records
 carry the language pair since 0.17.4; L2's Words screen and Anki CSV shipped in
 0.18.0, its word card and jump in 0.19.0; 0.19.1 selects a Vietnamese word's
-whole syllable range; L2 remainder and L3–L5 proposed. Verified in Chromium and
-WebKit e2e; device check pending. Last revised 2026-11-27.
+whole syllable range; 0.26.0 makes a card's status the reader's and collapses a
+second save of the same headword onto the existing card. L2 remainder (per-word
+edit, glossary batch, book filter) and L3–L5 proposed. Verified in Chromium and
+WebKit e2e; device check pending. Last revised 2026-12-07.
 **Owner:** the single user of this app; there is no server and no multi-user data.
 
 ## 1. Purpose
@@ -322,6 +324,26 @@ Not in 0.19.0: per-word edit and status changes (`learning`/`known` arrive with
 review), the book filter, lemma+POS dedupe, and the glossary `Add all` batch;
 apart from Export the list is read-only.
 
+**The card carries the reader's status** (0.26.0). A `Status` row of three
+chips — `New`, `Learning`, `Known` — writes the record immediately and keeps
+the deck's export date; `Exported` is never offered because the CSV writes it,
+and an exported but unreviewed card simply shows no pressed chip. Back carries
+the new mark into the list without re-reading the store. The chips are the
+same `words-chip` control as the filters (44 px), so a sheet still has one
+control vocabulary.
+
+**One card per headword in a deck** (0.26.0). A save that is not an update to
+an already-captured range looks the deck up by `by-languages` and matches on
+`vocabularyKey` — source pair, side, folded `term`, and `pos`. A match moves
+that card's sentence, pair, and offsets to the new occurrence (so `Go to word`
+lands where the reader just met it) and fills a missing gloss or lemma; the
+card's id, status, tags, export date, `createdAt`, and any edited gloss survive.
+Parts of speech never merge, and an unknown `pos` matches only another unknown
+one — a guess would teach the wrong headword. The side counts because a deck
+holds captures from both languages of a bilingual book. Dedupe happens on the
+save path only: re-importing an edition, promoting a gloss, and the CSV are
+unaffected.
+
 ### 5.4 Book glosses in the word sheet
 
 - A tap looks up the edition glosses for that pair: same `pairId` and
@@ -370,7 +392,7 @@ Ordered by impact per unit of work, not by feature list.
 | **L0 — Annotations core** (shipped 0.15.0) | DB v3, annotation store, sentence sheet, sentence highlight, notes; pair-range marks for paragraph mode | Highlight a pair, add a note, relaunch, both return |
 | **L1 — Word capture** (shipped 0.16.0) | DB v5 vocabulary and glossaries; point-to-offset mapping, `Intl.Segmenter` expansion, word highlight and marks, Save with the surface and an editable base form; matching book gloss in the sheet; gloss parser | Tap a German word, see both sentences and its gloss, save it |
 | **L2 — Review screen** (shipped 0.18.0) | Words sheet: one card per language pair (largest first, count, export date), a pushed per-pair list with search over headword/surface/gloss/book, status chips, newest-first rows; per-pair CSV with the fixed Anki field order, UTF-8 BOM, notes joined by pair, and `exported` written back (DB v6 `by-languages`) | Save two words in one pair and one in another, open Library → Words, export a pair; the other pair's words stay out of the file, and the exported date survives a reload |
-| **L2 remainder** | Per-word edit and status changes (`learning`/`known`), book filter inside a pair, lemma+POS dedupe within the pair, glossary `Add all N` | Mark a word `known` from the list; saving a second occurrence of the same lemma updates one card |
+| **L2 remainder** | Per-word edit and status changes (`learning`/`known`) — status and dedupe shipped 0.26.0; still to build: editing the gloss and lemma from the card, the book filter, and the glossary `Add all N` | Mark a word `known` from the list; saving a second occurrence of the same lemma updates one card |
 | **L3 — TTS** | `speechSynthesis` for word and sentence, rate and voice choice, stop on navigation | Read a paragraph aloud; word taps speak the word |
 | **L4 — Lookup and base forms** | Keep native selection and iOS Look Up unobstructed; add Define (online); optional installable lemma pack offering base-form candidates with POS | Select a word offline → Look Up works; online, Define opens the service; a captured `verflucht` offers `verflucht (adj)` and `verfluchen (verb)` |
 | **L5 — AI enrichment** | Explain word, phrase, idiom, usage; quiz items from vocabulary; cached results | Every AI result re-opens offline |

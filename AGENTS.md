@@ -32,7 +32,7 @@ compact. Add new documents to the table above.
 | `src/reader/paragraph.ts` | `blockParagraph(block)` — `InlineRun[]` for source (offset gaps) and target (single-space join), plus `ranges` mapping each pair to DOM text offsets; `paragraphIpaPinyin(block)` for a block's one-line IPA/pinyin; `ipaPinyinLang(sourceLang)` for its BCP 47 tag; render-time only |
 | `src/reader/marks.ts` | `markTextRange(line, start, end, className)` — splits text nodes and wraps a range in `<mark>`; skips `.ipa-pinyin`; returns the marks so a word can carry its annotation id; never `innerHTML` |
 | `src/reader/words.ts` | `wordAt(text, offset, lang)` (`Intl.Segmenter`), `adjacentWords`/`extendWordRange` for phrase ranges, `pairTextMap` (pair string ↔ DOM runs, breaks included), `glossAt` (overlap then exact term) and `glossSpanAt` (longest covering gloss), `countWords`; pure, unit-tested |
-| `src/reader/vocabulary.ts` | Words screen logic: `groupVocabulary` (one group per language pair, largest first, newest-first rows), `filterVocabulary`, `statusCounts`, `languageName`/`pairTitle`, `vocabularyCsv` (Anki field order), `vocabularyFileName`; pure, unit-tested |
+| `src/reader/vocabulary.ts` | Words screen logic: `groupVocabulary` (one group per language pair, largest first, newest-first rows), `filterVocabulary`, `statusCounts`, `READER_STATUSES` (the three the reader sets), `vocabularyKey`/`findDuplicateVocabulary`/`mergeVocabularyEntry` (one card per headword and POS per deck), `languageName`/`pairTitle`, `vocabularyCsv` (Anki field order), `vocabularyFileName`; pure, unit-tested |
 | `src/reader/position.ts` | `textPairId`, `firstPairId` (pairs first, then a plain chapter's first text block), `chapterForPair` (pair id → owning chapter, text passages included), `progressAt` — pair-based progress |
 | `src/reader/share.ts` | `chapterText(chapter, 'source' \| 'target')` — one chapter as plain text for another app: one paragraph per block, one language per share, translation skips untranslated pairs, IPA excluded; pure, unit-tested |
 | `src/reader/settings.ts` | Defaults, normalization, themes, `DISPLAY_MODES`, `LANGUAGE_MODES`, `LANGUAGE_ORDERS`, `IPA_PINYIN_MODES`, `resolveTheme`, `THEME_COLORS`, `THEME_HINT_KEY` |
@@ -391,10 +391,27 @@ the gate. CI checks out full history because the build number is the commit coun
 
 ## 7. Current state (2026-12-07)
 
-- Version 0.25.6; display modes, inline runs, the three language modes,
+- Version 0.26.0; display modes, inline runs, the three language modes,
   language order, IPA/pinyin, reading time, chapter sharing, and the L0–L2 Words
   screen and word card are in the app code; latest pushes may be ahead of the
   deployed build shown in the Library tag.
+- 0.26.0 gives the word card its first write besides Export. A `Status` row of
+  three `words-chip` buttons (`New`/`Learning`/`Known`) saves through
+  `saveVocabularyStatus` and keeps the record's `exportedAt`; `Exported` is
+  never offered because the CSV writes it, so an exported but unreviewed card
+  shows no pressed chip. The card's in-memory copy is updated too, so Back
+  carries the new mark into the list without re-reading the store.
+  A save that is not an update to an already-captured range now reads its deck
+  (`listVocabularyForPair`, index `by-languages`) and matches on
+  `vocabularyKey` (pair, side, case-folded `term`, `pos`); a match is a
+  `mergeVocabularyEntry`, which moves the card's sentence, pair, and offsets to
+  the new occurrence and fills a missing gloss or lemma while keeping the id,
+  status, tags, `exportedAt`, `createdAt`, and any edited gloss. Unknown `pos`
+  never merges with a known one. No DB bump: the index and the status field
+  already existed. `tests/vocabulary.test.ts` pins the key and the merge,
+  `tests/storage.test.ts` the deck read and the status write, and
+  `words.spec.ts` the dedupe and a status surviving a reload, in Chromium and
+  WebKit.
 - 0.25.6 moves the reading bar out of the scroll pane and drops its blur. On
   iPad in landscape the bar sometimes vanished — its space stayed reserved,
   the story filled it — and a rubber-band pull brought it back; the reporter

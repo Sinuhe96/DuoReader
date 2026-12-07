@@ -11,6 +11,7 @@ import type {
   ReadingPosition,
   ReadingTime,
   VocabularyEntry,
+  VocabularyStatus,
 } from '../reader/types';
 import { localDateKey } from '../reader/reading-time';
 import { normalizeSettings, SETTINGS_KEY } from '../reader/settings';
@@ -434,6 +435,32 @@ export async function saveVocabularyEntry(entry: VocabularyEntry): Promise<void>
 export async function listVocabulary(): Promise<VocabularyEntry[]> {
   const db = await database();
   return db.getAll('vocabulary');
+}
+
+/**
+ * One deck: the rows of a single language pair. Save-time dedupe reads this
+ * instead of the whole store, so a second occurrence costs one indexed query.
+ */
+export async function listVocabularyForPair(
+  sourceLang: string,
+  targetLang: string,
+): Promise<VocabularyEntry[]> {
+  const db = await database();
+  return db.getAllFromIndex('vocabulary', 'by-languages', [sourceLang, targetLang]);
+}
+
+/**
+ * The reader's own judgement — `new`, `learning`, or `known`. `exportedAt`
+ * stays: a later choice must not erase the deck's export trail.
+ */
+export async function saveVocabularyStatus(
+  id: string,
+  status: VocabularyStatus,
+): Promise<void> {
+  const db = await database();
+  const entry = await db.get('vocabulary', id);
+  if (!entry) return;
+  await db.put('vocabulary', { ...entry, status });
 }
 
 /**

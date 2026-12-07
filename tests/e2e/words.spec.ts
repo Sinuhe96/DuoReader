@@ -260,3 +260,92 @@ test('a saved word opens its sentence and its note, then jumps back to it', asyn
   await expect(jumped.locator('.src')).toContainText('Der Hund bellt laut.');
   await expect(jumped.locator('mark.reader-note')).toHaveCount(2);
 });
+
+test('a word saved twice in one deck stays one card', async ({ page }, testInfo) => {
+  const fixture = testInfo.outputPath('words-dedupe.epub');
+  await mkdir(dirname(fixture), { recursive: true });
+  await writeFile(
+    fixture,
+    makeWordBookZip('Wortbuch', 'de', [
+      ['Das Haus ist alt.', 'The house is old.'],
+      // The same headword in a later sentence: one deck, one card.
+      ['Im Haus wohnt niemand.', 'Nobody lives in the house.'],
+      ['Der Hund bellt laut.', 'The dog barks loudly.'],
+    ]),
+  );
+  await importBook(page, fixture);
+  await saveWord(page, '.pair[data-pair-id="p1"] .src', 'Haus');
+  await saveWord(page, '.pair[data-pair-id="p2"] .src', 'Haus');
+  await saveWord(page, '.pair[data-pair-id="p3"] .src', 'Hund');
+
+  await openWords(page);
+  const sheet = page.locator('.words-dialog');
+  await expect(sheet.locator('.words-lead')).toHaveText('1 language pair · 2 words');
+  await sheet.locator('.words-pair').filter({ hasText: 'German → English' }).click();
+  await expect(sheet.locator('.words-row')).toHaveCount(2);
+
+  // The surviving card points at the sentence it was saved from last.
+  await sheet.getByRole('searchbox', { name: 'Search saved words' }).fill('Haus');
+  await expect(sheet.locator('.words-row')).toHaveCount(1);
+  await sheet.locator('.words-open').click();
+  await expect(sheet.locator('.words-context')).toContainText('Im Haus wohnt niemand.');
+  await expect(sheet.locator('.words-context')).not.toContainText('Das Haus ist alt.');
+});
+
+test('a word’s status is the reader’s, and it survives a reload', async ({
+  page,
+}, testInfo) => {
+  const fixture = testInfo.outputPath('words-status.epub');
+  await mkdir(dirname(fixture), { recursive: true });
+  await writeFile(
+    fixture,
+    makeWordBookZip('Statusbuch', 'de', [
+      ['Das Haus ist alt.', 'The house is old.'],
+      ['Der Hund bellt laut.', 'The dog barks loudly.'],
+    ]),
+  );
+  await importBook(page, fixture);
+  await saveWord(page, '.pair[data-pair-id="p1"] .src', 'Haus');
+  await saveWord(page, '.pair[data-pair-id="p2"] .src', 'Hund');
+
+  await openWords(page);
+  const sheet = page.locator('.words-dialog');
+  await sheet.locator('.words-pair').filter({ hasText: 'German → English' }).click();
+  await sheet.getByRole('searchbox', { name: 'Search saved words' }).fill('haus');
+  await sheet.locator('.words-open').click();
+
+  // The card offers the reader's own three states, never the export's mark.
+  const statusRow = sheet.locator('.words-detail-status');
+  await expect(statusRow.getByRole('button')).toHaveCount(3);
+  await expect(statusRow.getByRole('button', { name: 'Exported' })).toHaveCount(0);
+  await expect(statusRow.getByRole('button', { name: 'New' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  const heights = await statusRow.evaluate((row) =>
+    [...row.querySelectorAll('button')].map(
+      (button) => button.getBoundingClientRect().height,
+    ),
+  );
+  for (const height of heights) expect(height).toBeGreaterThanOrEqual(43.5);
+
+  await statusRow.getByRole('button', { name: 'Known' }).click();
+  await expect(sheet.locator('.words-status-line')).toHaveText('Marked known ✓');
+  await expect(statusRow.getByRole('button', { name: 'Known' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+
+  // Back carries the new mark into the list without a reread.
+  await sheet.getByRole('button', { name: /German → English/ }).click();
+  await expect(sheet.locator('.words-mark[data-status="known"]')).toHaveCount(1);
+
+  await sheet.getByRole('button', { name: 'Done', exact: true }).click();
+  await page.reload();
+  await page.getByRole('button', { name: 'Words' }).click();
+  await page.locator('.words-pair').filter({ hasText: 'German → English' }).click();
+  await expect(page.locator('.words-mark[data-status="known"]')).toHaveCount(1);
+  // A status is not an export: the deck still has never been exported.
+  await page.locator('.words-open').filter({ hasText: 'Haus' }).click();
+  await expect(page.locator('.words-status-line')).toHaveText('');
+});

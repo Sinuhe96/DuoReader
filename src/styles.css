@@ -1706,6 +1706,17 @@ figure img {
   background: var(--surface);
 }
 
+.words-detail-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 0.35rem;
+}
+
+.words-detail-status .words-chip {
+  flex: 1 1 0;
+}
+
 .words-detail-label {
   margin: 0 0 0.25rem;
   color: var(--muted);

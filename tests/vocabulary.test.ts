@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { VocabularyEntry } from '../src/reader/types';
 import {
+  findDuplicateVocabulary,
   filterVocabulary,
   groupVocabulary,
+  mergeVocabularyEntry,
   pairTitle,
   statusCounts,
   vocabularyCsv,
   vocabularyFileName,
+  vocabularyKey,
 } from '../src/reader/vocabulary';
 
 function entry(overrides: Partial<VocabularyEntry> = {}): VocabularyEntry {
@@ -120,6 +123,100 @@ describe('vocabulary search and status', () => {
     });
     expect(statusCounts(entries, 'mö').all).toBe(1);
     expect(filterVocabulary(entries, '', 'exported').map((row) => row.id)).toEqual(['w3']);
+  });
+});
+
+describe('one card per headword in a deck', () => {
+  it('keys a card by pair, folded headword, and part of speech', () => {
+    expect(vocabularyKey(entry())).toBe(vocabularyKey(entry({ surface: 'haus' })));
+    expect(vocabularyKey(entry({ term: 'Haus' }))).not.toBe(
+      vocabularyKey(entry({ term: 'Haus', sourceLang: 'vi', targetLang: 'en' })),
+    );
+    expect(vocabularyKey(entry({ pos: 'noun' }))).not.toBe(
+      vocabularyKey(entry({ pos: 'verb' })),
+    );
+    // An unknown POS never merges with a known one.
+    expect(vocabularyKey(entry({ pos: undefined }))).not.toBe(
+      vocabularyKey(entry({ pos: 'noun' })),
+    );
+    // A deck holds both languages: an English capture never merges with a
+    // German one that happens to be spelled the same.
+    expect(vocabularyKey(entry({ side: 'target' }))).not.toBe(vocabularyKey(entry()));
+  });
+
+  it('finds the card a second save collapses onto, and never across pairs', () => {
+    const saved = entry();
+    const second = entry({ id: 'w2', pairId: 'p2', surface: 'HAUS' });
+    expect(findDuplicateVocabulary([saved], second)?.id).toBe('w1');
+    expect(
+      findDuplicateVocabulary(
+        [{ ...saved, pos: 'noun' }],
+        entry({ id: 'w3', pos: 'verb' }),
+      ),
+    ).toBeUndefined();
+    expect(
+      findDuplicateVocabulary(
+        [saved],
+        entry({ id: 'w4', sourceLang: 'vi', targetLang: 'en' }),
+      ),
+    ).toBeUndefined();
+  });
+
+  it('moves the card to the newest sentence and keeps reader state', () => {
+    const existing = entry({
+      id: 'w1',
+      status: 'known',
+      entry: 'house',
+      tags: ['B1'],
+      exportedAt: 999,
+      createdAt: 111,
+    });
+    const merged = mergeVocabularyEntry(
+      existing,
+      entry({
+        id: 'w2',
+        pairId: 'p9',
+        chapterLabel: 'Kap. 7',
+        start: 11,
+        end: 15,
+        surface: 'Hause',
+        context: 'Im Hause wohnt niemand.',
+        translation: 'Nobody lives in the house.',
+        entry: '',
+      }),
+    );
+
+    expect(merged).toMatchObject({
+      id: 'w1',
+      status: 'known',
+      tags: ['B1'],
+      exportedAt: 999,
+      createdAt: 111,
+      pairId: 'p9',
+      chapterLabel: 'Kap. 7',
+      context: 'Im Hause wohnt niemand.',
+      translation: 'Nobody lives in the house.',
+      surface: 'Hause',
+      entry: 'house',
+    });
+  });
+
+  it('fills a missing gloss and lemma without overwriting an edited one', () => {
+    const bare = entry({ entry: '', lemma: undefined });
+    expect(
+      mergeVocabularyEntry(
+        bare,
+        entry({ id: 'w2', entry: 'house', glossSource: 'book', lemma: 'Haus', lemmaSource: 'user' }),
+      ),
+    ).toMatchObject({ entry: 'house', glossSource: 'book', lemma: 'Haus', lemmaSource: 'user' });
+
+    const edited = entry({ entry: 'a building', glossSource: 'user', lemma: 'Haus' });
+    expect(
+      mergeVocabularyEntry(
+        edited,
+        entry({ id: 'w2', entry: 'house', glossSource: 'book', lemma: 'Häuser' }),
+      ),
+    ).toMatchObject({ entry: 'a building', glossSource: 'user', lemma: 'Haus' });
   });
 });
 

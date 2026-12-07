@@ -438,6 +438,40 @@ describe('library storage', () => {
     ).toBeUndefined();
   });
 
+  it('reads one deck by its language pair, and writes the reader’s status', async () => {
+    await library.saveVocabularyEntry(vocabulary);
+    await library.saveVocabularyEntry({
+      ...vocabulary,
+      id: 'vocabulary-vi',
+      sourceLang: 'vi',
+      targetLang: 'en',
+    });
+
+    expect((await library.listVocabularyForPair('de', 'en')).map((row) => row.id)).toEqual([
+      'vocabulary-1',
+    ]);
+    expect(await library.listVocabularyForPair('vi', 'en')).toHaveLength(1);
+    expect(await library.listVocabularyForPair('de', 'fr')).toEqual([]);
+
+    await library.saveVocabularyStatus('vocabulary-1', 'known');
+    expect(await library.listVocabularyForPair('de', 'en')).toMatchObject([
+      { id: 'vocabulary-1', status: 'known' },
+    ]);
+    // An unknown id is a no-op, not a crash.
+    await library.saveVocabularyStatus('missing', 'known');
+  });
+
+  it('keeps the export date when the reader changes a status', async () => {
+    await library.saveVocabularyEntry(vocabulary);
+    await library.markVocabularyExported(['vocabulary-1'], 777);
+    await library.saveVocabularyStatus('vocabulary-1', 'learning');
+
+    expect((await library.listVocabulary())[0]).toMatchObject({
+      status: 'learning',
+      exportedAt: 777,
+    });
+  });
+
   it('marks an exported word but keeps the reader’s known state', async () => {
     await library.saveVocabularyEntry(vocabulary);
     await library.saveVocabularyEntry({

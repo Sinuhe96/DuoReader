@@ -107,6 +107,83 @@ export function statusCounts(
   return counts;
 }
 
+/** The statuses the reader sets by hand; `exported` is the export's own mark. */
+export const READER_STATUSES = VOCABULARY_STATUSES.filter(
+  (status) => status.id !== 'exported',
+);
+
+/**
+ * The identity of a card inside one deck: a language pair, a side, a headword,
+ * and a part of speech. `term` is the confirmed base form when there is one,
+ * so `Häuser` saved with `Haus` typed in the sheet collapses onto the card for
+ * `Haus`. Case folds — a sentence-initial `haus` is the same word — but the
+ * pair does not: the same spelling in another language is another deck. The
+ * side counts too, because a deck holds captures from both languages and an
+ * English `Gift` must not merge with a German one.
+ */
+export function vocabularyKey(entry: VocabularyEntry): string {
+  return [
+    entry.sourceLang,
+    entry.targetLang,
+    entry.side,
+    entry.term.toLocaleLowerCase(),
+    entry.pos ?? '',
+  ].join('\u0000');
+}
+
+/**
+ * The card a new save belongs to, if the deck already holds this headword.
+ * Parts of speech never merge: an unknown `pos` matches only another unknown
+ * one, because guessing would teach the wrong headword.
+ */
+export function findDuplicateVocabulary(
+  entries: VocabularyEntry[],
+  candidate: VocabularyEntry,
+): VocabularyEntry | undefined {
+  const key = vocabularyKey(candidate);
+  return entries.find(
+    (entry) => entry.id !== candidate.id && vocabularyKey(entry) === key,
+  );
+}
+
+/**
+ * Collapses a second save onto the card already in the deck. The newest
+ * sentence becomes the card's context — that is where `Go to word` should
+ * land — while everything the reader decided survives: the card id, its
+ * status, tags, export date, and createdAt, plus a gloss or base form already
+ * on it. Fill-only, so a second save never overwrites an edited gloss.
+ */
+export function mergeVocabularyEntry(
+  existing: VocabularyEntry,
+  candidate: VocabularyEntry,
+): VocabularyEntry {
+  const merged: VocabularyEntry = {
+    ...existing,
+    bookId: candidate.bookId,
+    bookTitle: candidate.bookTitle,
+    chapterLabel: candidate.chapterLabel,
+    pairId: candidate.pairId,
+    side: candidate.side,
+    start: candidate.start,
+    end: candidate.end,
+    term: candidate.term,
+    surface: candidate.surface,
+    context: candidate.context,
+    translation: candidate.translation,
+  };
+  if (!merged.entry && candidate.entry) {
+    merged.entry = candidate.entry;
+    merged.glossSource = candidate.glossSource;
+    merged.glossId = candidate.glossId;
+  }
+  if (!merged.lemma && candidate.lemma) {
+    merged.lemma = candidate.lemma;
+    merged.lemmaSource = candidate.lemmaSource;
+  }
+  if (!merged.pos && candidate.pos) merged.pos = candidate.pos;
+  return merged;
+}
+
 /** Human names for the pair card: `de` → `German`, `und` → `Unknown`. */
 export function languageName(code: string): string {
   if (!code || code === 'und') return 'Unknown';
