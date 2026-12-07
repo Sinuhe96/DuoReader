@@ -642,6 +642,14 @@ own `getBoundingClientRect().top` is the visible top edge. `scrollToPair` and
 bar is not inside `#app`, is `position: static`, carries no `backdrop-filter`,
 is opaque, and ends exactly where the pane begins.
 
+**Device check, iPad in landscape (2026-12-07).** A pull-down no longer drags
+the bar: it is a layout row, so there is no offset that could move and expose
+a lost paint. The original disappearance was intermittent — it never appeared
+in CI, and not on every session — so this is the mechanism confirmed removed,
+not a statistical proof. A recurrence is therefore a different cause (a stale
+service-worker bundle or an engine compositor bug with no filter involved) and
+needs a new diagnosis, not this one reopened.
+
 ## 21. Reading time
 
 Reading time answers two questions: how long has this book been read in total,

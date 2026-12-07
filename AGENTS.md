@@ -405,7 +405,11 @@ the gate. CI checks out full history because the build number is the commit coun
   bar is `static` and opaque, and the sheet guarantee is unchanged (`#app` is
   still not an ancestor of any `<dialog>`). `scrollToPair`/`topPairId` and the
   three e2e specs that measured the bar's height now anchor on the pane's own
-  top edge. Verified in Chromium and WebKit; the device check is the user's.
+  top edge. Verified in Chromium and WebKit. Device-verified on iPad in
+  landscape on 2026-12-07: a pull-down no longer moves the bar at all, which
+  was the mechanism that used to expose the lost paint. The original
+  disappearance is intermittent, so a single clean session cannot prove it
+  gone — a recurrence would no longer be this bug.
 - 0.25.5 stops a single-language screen from declaring a language it does not
   contain. `.reader` was tagged with the book's source unconditionally, so
   `Translation only` presented an English page labelled `de`; the iOS
