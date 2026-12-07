@@ -11,8 +11,8 @@ async function appScroll(page: Page): Promise<number> {
 
 async function topPairId(page: Page): Promise<string | null> {
   return page.evaluate(() => {
-    const header = document.querySelector('.topbar');
-    const threshold = (header?.getBoundingClientRect().height ?? 0) + 4;
+    const app = document.getElementById('app')!;
+    const threshold = app.getBoundingClientRect().top + 4;
     let last: string | null = null;
     for (const pair of Array.from(document.querySelectorAll('.reader-pair'))) {
       last = pair.getAttribute('data-pair-id');
@@ -131,6 +131,10 @@ test('the viewport never scrolls and the sheet cannot reach the story', async ({
   // dialog, so the sheet's scroll chain ends at a viewport that cannot move.
   const model = await page.evaluate(() => {
     const app = document.getElementById('app')!;
+    const bar = document.querySelector<HTMLElement>('.topbar')!;
+    const barStyle = getComputedStyle(bar);
+    const appRect = app.getBoundingClientRect();
+    const barRect = bar.getBoundingClientRect();
     return {
       htmlOverflow: getComputedStyle(document.documentElement).overflow,
       bodyOverflow: getComputedStyle(document.body).overflow,
@@ -139,6 +143,17 @@ test('the viewport never scrolls and the sheet cannot reach the story', async ({
       innerHeight: window.innerHeight,
       appScrollHeight: app.scrollHeight,
       appClientHeight: app.clientHeight,
+      // The bar must not be a sticky layer inside the pane (0.25.6): a page
+      // zoom could leave it pinned at a stale offset with its box reserved
+      // and nothing painted. It is a row of the body grid instead.
+      barInsideApp: app.contains(bar),
+      barPosition: barStyle.position,
+      barBackdrop: barStyle.backdropFilter,
+      barOpaque: barStyle.backgroundColor,
+      barBottom: barRect.bottom,
+      appTop: appRect.top,
+      appWidth: appRect.width,
+      barWidth: barRect.width,
     };
   });
   expect(model.htmlOverflow).toBe('hidden');
@@ -146,6 +161,13 @@ test('the viewport never scrolls and the sheet cannot reach the story', async ({
   expect(model.appOverflow).toBe('auto');
   expect(model.documentScrollHeight).toBe(model.innerHeight);
   expect(model.appScrollHeight).toBeGreaterThan(model.appClientHeight);
+  expect(model.barInsideApp).toBe(false);
+  expect(model.barPosition).toBe('static');
+  expect(model.barBackdrop).toBe('none');
+  expect(model.barOpaque).not.toMatch(/rgba|transparent/);
+  expect(Math.abs(model.barBottom - model.appTop)).toBeLessThanOrEqual(1);
+  expect(model.barWidth).toBeGreaterThan(0);
+  expect(Math.abs(model.barWidth - model.appWidth)).toBeLessThanOrEqual(1);
 
   // The story scrolls in the pane, and the window never moves.
   await page.evaluate(() => {
@@ -154,6 +176,15 @@ test('the viewport never scrolls and the sheet cannot reach the story', async ({
   const startScroll = await appScroll(page);
   expect(startScroll).toBeGreaterThan(0);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  // The bar does not move with the story: it is laid out above the pane, so
+  // there is no sticky offset that a zoom could leave behind (0.25.6).
+  const pinned = await page.evaluate(() => {
+    const bar = document.querySelector<HTMLElement>('.topbar')!;
+    const app = document.getElementById('app')!;
+    return { barTop: bar.getBoundingClientRect().top, appTop: app.getBoundingClientRect().top };
+  });
+  expect(pinned.barTop).toBe(0);
+  expect(pinned.appTop).toBeGreaterThan(0);
   const pairBefore = await topPairId(page);
 
   await page.getByRole('button', { name: 'Reading settings' }).click();

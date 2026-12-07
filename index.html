@@ -61,6 +61,9 @@
     </script>
   </head>
   <body>
+    <!-- The reading bar is a sibling of the scroller, not a sticky element
+         inside it (0.25.6): it has no sticky offset to lose on a page zoom. -->
+    <div id="chrome"></div>
     <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>

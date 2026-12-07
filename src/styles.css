@@ -67,6 +67,8 @@ html {
 }
 
 body {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
   margin: 0;
   height: 100%;
   overflow: hidden;
@@ -75,9 +77,18 @@ body {
   font-family: var(--ui-font);
 }
 
+/* The reading bar's row. It is a sibling of the scroller, not a sticky
+   element inside it: a sticky layer in an accelerated scroll container gets
+   its top recomputed every frame, and on iPad a page zoom could leave the bar
+   unpainted with its box still reserved (0.25.6). A row of the layout has no
+   offset to recompute. */
+#chrome {
+  min-height: 0;
+}
+
 /* The one scroller in the app. */
 #app {
-  height: 100%;
+  min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -335,14 +346,16 @@ input {
 }
 
 .topbar {
-  position: sticky;
-  top: 0;
-  z-index: 10;
+  border-bottom: 1px solid var(--border);
+  /* Opaque, and deliberately not frosted. A sticky element inside the
+     accelerated `#app` scroller that also carries a `backdrop-filter` is a
+     compositing layer WebKit re-samples and re-rasterizes constantly; on iPad
+     a page zoom could leave it unpainted while its box stayed reserved, until
+     a rubber-band pull forced a repaint (0.25.6). Static, above the scroller,
+     with no filter: nothing to lose. */
+  background: var(--bg);
   padding: calc(0.7rem + env(safe-area-inset-top))
     max(1.25rem, env(safe-area-inset-right)) 0.7rem max(1.25rem, env(safe-area-inset-left));
-  border-bottom: 1px solid var(--border);
-  background: color-mix(in srgb, var(--bg) 92%, transparent);
-  backdrop-filter: blur(12px);
 }
 
 .topbar-inner {
@@ -441,20 +454,14 @@ input {
   box-shadow: 0 1.5rem 4rem rgb(0 0 0 / 0.25);
 }
 
-/* No `backdrop-filter` here, and none on the bar while a sheet is open (below).
-   iOS composites the top layer against a snapshot of every live backdrop
-   filter under it; the sheet's native pickers forced that snapshot and made
-   the whole interaction feel like 1–2 s. The pickers are gone (0.12.6), but
-   the rule costs nothing and the tint alone separates the sheet from the
-   story. */
+/* No `backdrop-filter` here, and none on the bar (it paints none at all since
+   0.25.6). iOS composites the top layer against a snapshot of every live
+   backdrop filter under it; the sheet's native pickers forced that snapshot
+   and made the whole interaction feel like 1–2 s. The pickers are gone
+   (0.12.6), but the rule costs nothing and the tint alone separates the sheet
+   from the story. */
 .settings-dialog::backdrop {
   background: rgb(0 0 0 / 0.4);
-}
-
-/* The bar's frosted blur is the other live filter a sheet can sit over: too
-   expensive for what is invisible behind the dim anyway. */
-html:has(dialog[open]) .topbar {
-  backdrop-filter: none;
 }
 
 .settings-dialog h2 {

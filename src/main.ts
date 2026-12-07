@@ -93,6 +93,9 @@ import {
 const appRoot = document.querySelector<HTMLDivElement>('#app');
 if (!appRoot) throw new Error('Missing #app element.');
 const app: HTMLDivElement = appRoot;
+const chromeRoot = document.querySelector<HTMLDivElement>('#chrome');
+if (!chromeRoot) throw new Error('Missing #chrome element.');
+const chrome: HTMLDivElement = chromeRoot;
 
 /**
  * The app is a scroll pane, not the document: the viewport is fixed and
@@ -101,6 +104,11 @@ const app: HTMLDivElement = appRoot;
  * so a gesture on the sheet can never reach the story behind it. Every scroll
  * in the app goes through these three helpers; nothing may touch
  * `window.scrollY` or `window.scrollTo` directly.
+ *
+ * The reading bar is outside the pane, in `#chrome`: a sticky header inside an
+ * accelerated scroll container has its top recomputed per frame and could be
+ * left unpainted after a page zoom on iPad (0.25.6). Anchors therefore measure
+ * from the pane's own top edge.
  */
 function scrollTop(): number {
   return app.scrollTop;
@@ -1523,6 +1531,7 @@ async function renderLibrary(error?: string): Promise<void> {
     screen.append(note);
   }
 
+  chrome.replaceChildren();
   app.replaceChildren(screen);
   // Back to the app's own language: the shelf is chrome, not book text.
   document.documentElement.lang = 'en';
@@ -1557,6 +1566,7 @@ function renderImporting(fileName: string): void {
   note.textContent = 'Normalizing chapters and storing the book on this device.';
 
   screen.append(title, status, note);
+  chrome.replaceChildren();
   app.replaceChildren(screen);
 }
 
@@ -1793,8 +1803,10 @@ function pairElement(pairId: string): HTMLElement | null {
 function scrollToPair(pairId: string): boolean {
   const element = pairElement(pairId);
   if (!element) return false;
-  const header = document.querySelector<HTMLElement>('.topbar');
-  const offset = (header?.getBoundingClientRect().height ?? 0) + 8;
+  // The bar lives outside the pane, so the visible story area starts at the
+  // pane's own top edge. `scrollTop() + rect.top` is content-relative, so the
+  // bar's height must come back out of it.
+  const offset = app.getBoundingClientRect().top + 8;
   const top = scrollTop() + element.getBoundingClientRect().top - offset;
   scrollTo(top);
   currentPairId = pairId;
@@ -1802,8 +1814,7 @@ function scrollToPair(pairId: string): boolean {
 }
 
 function topPairId(): string | null {
-  const header = document.querySelector<HTMLElement>('.topbar');
-  const threshold = (header?.getBoundingClientRect().height ?? 0) + 4;
+  const threshold = app.getBoundingClientRect().top + 4;
   let last: string | null = null;
   for (const pair of renderedBlocks) {
     last = pair.dataset.pairId ?? null;
@@ -3266,7 +3277,8 @@ function renderReader(options: { eagerImages?: boolean } = {}): void {
     main.append(next);
   }
 
-  app.replaceChildren(header, main);
+  chrome.replaceChildren(header);
+  app.replaceChildren(main);
   // The document's own language is what a screen reader or an OS page reader
   // (`Speak Screen`) picks its voice from before it reaches the first line.
   // It must be a language the page actually contains: with `Translation only`

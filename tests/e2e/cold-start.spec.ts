@@ -84,10 +84,9 @@ test('cold start restores the reading position and settings', async ({ page }, t
   await expect(page.locator('.settings-dialog')).toHaveCount(0);
 
   await page.locator('[data-pair-id="p8"]').evaluate((element) => {
-    const topbar = document.querySelector<HTMLElement>('.topbar');
-    const top = element.getBoundingClientRect().top;
     const app = document.getElementById('app')!;
-    app.scrollTop = app.scrollTop + top - (topbar?.getBoundingClientRect().height ?? 0) - 2;
+    const top = element.getBoundingClientRect().top;
+    app.scrollTop = app.scrollTop + top - app.getBoundingClientRect().top - 2;
   });
   await page.waitForTimeout(700);
 

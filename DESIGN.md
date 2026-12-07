@@ -394,8 +394,8 @@ only: the annotation is word-spaced, and aligning syllables to characters for
 ruby is a separate problem.
 
 Side-by-side is CSS, not a setting. `applySettings` mirrors the mode onto
-`<html data-display>`, which widens the reading column and the sticky top
-bar's inner column together from 42rem to 64rem so the header stays aligned;
+`<html data-display>`, which widens the reading column and the bar's inner
+column together from 42rem to 64rem so the header stays aligned;
 on phones that cap is above the viewport, so nothing moves. `.reader` is a
 `container-type: inline-size` container, and each paragraph block becomes
 `display: grid; grid-template-columns: 1fr 1fr; gap: 2rem` with `min-width: 0`
@@ -582,15 +582,16 @@ structural, and it does not depend on any engine's gesture semantics:
    backdrop filters were live beneath the top layer: the bar's `blur(12px)`
    and the sheet's `::backdrop` `blur(2px)`. On iOS 26 the native `<select>`
    picker re-snapshotted them, so its shadow arrived about a second late; the
-   backdrop is now a plain 40% black tint and `html:has(dialog[open]) .topbar`
-   drops the bar's blur while a sheet exists. That helped, but the first tap
-   could still open the platform picker and close it again — a WebKit/iOS 26
-   defect the page cannot reach — so 0.12.6 removed every `<select>` from the
-   sheet: each choice is a row of `aria-pressed` buttons. 0.13.0 moved the
-   longest list (ten typefaces) behind a `Font … ›` disclosure that swaps the
-   sheet body for a pushed list in the same dialog. Both rules stand: no filter
-   under a top-layer sheet, and no native picker in one. The costs are only
-   visible on a device, never in CI.
+   backdrop is now a plain 40% black tint and 0.12.5 switched the bar's blur
+   off while a sheet exists. That helped, but the first tap could still open
+   the platform picker and close it again — a WebKit/iOS 26 defect the page
+   cannot reach — so 0.12.6 removed every `<select>` from the sheet: each
+   choice is a row of `aria-pressed` buttons. 0.13.0 moved the longest list
+   (ten typefaces) behind a `Font … ›` disclosure that swaps the sheet body
+   for a pushed list in the same dialog. 0.25.6 went further and gave the bar
+   no filter at all: it is opaque and sits outside the pane (see §20a). Both
+   rules stand: no filter under a top-layer sheet, and no native picker in
+   one. The costs are only visible on a device, never in CI.
 6. **Add a sheet, extend the test.** A new `<dialog>` inherits the guarantee
    from the structure, not from the sheet code, but the test should still gain
    a drag on the new surface.
@@ -611,6 +612,35 @@ sheet ~90% of the viewport, so the
 symptom appeared two releases after its cause — and Chromium, the only engine
 in CI, did not reproduce it, which is why two event-based patches could ship
 without either of them being caught.
+
+## 20a. The reading bar sits outside the pane
+
+On iPad in landscape the top bar occasionally disappeared — the story filled
+the space where the bar belongs — and a rubber-band pull down the page brought
+it back. It was intermittent and the reporter suspected page zoom above 100%.
+The bar was the only element that was both `position: sticky` inside the
+accelerated `#app` scroller and carried a live `backdrop-filter: blur(12px)`:
+a backdrop-sampling layer whose top WebKit recomputes every scroll frame, and
+which a zoom re-rasterizes. When that layer's position goes stale the bar is
+drawn at the story's scrolled offset instead of the viewport's, which is
+indistinguishable from "the bar scrolled away". A dropped compositing layer
+cannot be repaired from the page, so both contributing variables are removed:
+
+- **Layout, not stickiness.** `body` is a two-row grid (`auto minmax(0, 1fr)`):
+  `#chrome` holds the bar, `#app` holds the story. The bar is a sibling of the
+  scroller, so it has no sticky offset to recompute and nothing to repaint on
+  scroll. `#app` scrolls in its own row; the viewport still never scrolls, so
+  §20's sheet guarantee is untouched.
+- **No live filter on chrome.** The bar's background is the opaque `--bg` with
+  a border rule. The frosted look cost a composited layer over the whole story
+  and bought a tint nobody can see through 92% opacity.
+
+Anchor arithmetic follows the new structure: `scrollTop() + rect.top` is
+content-relative, so the bar's height has to come back out of it — the pane's
+own `getBoundingClientRect().top` is the visible top edge. `scrollToPair` and
+`topPairId` measure against it; `tests/e2e/sheet-scroll.spec.ts` pins that the
+bar is not inside `#app`, is `position: static`, carries no `backdrop-filter`,
+is opaque, and ends exactly where the pane begins.
 
 ## 21. Reading time
 

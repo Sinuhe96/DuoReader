@@ -172,7 +172,20 @@ the gate. CI checks out full history because the build number is the commit coun
   picker's own (a WebKit/iOS 26 defect, not the page's), so 0.12.6 removed
   every `<select>` from the sheet: choice rows are `aria-pressed` buttons.
   Keep both rules — no filter under a sheet, no native picker in one; a
-  regression is only ever noticed on a device, never in CI.
+  regression is only ever noticed on a device, never in CI. 0.25.6 removed the
+  bar's filter entirely (opaque `--bg`), because a sticky backdrop-sampling
+  layer inside the scroller is what went unpainted after an iPad page zoom.
+- **The reading bar is a layout row, not a sticky element.** `body` is a
+  two-row grid: `#chrome` holds `.topbar`, `#app` holds the story and is the
+  only scroller. A `position: sticky` bar inside the accelerated pane had its
+  top recomputed per frame, and on iPad a page zoom could leave it invisible
+  with its box still reserved until a rubber-band pull repainted it (0.25.6;
+  the reporter's page-zoom suspicion was consistent, not proven). Anchors use
+  the pane's own `getBoundingClientRect().top` — `scrollTop() + rect.top` is
+  content-relative, so the bar's height must come back out of it.
+  `sheet-scroll.spec.ts` pins that the bar is outside `#app`, `static`,
+  filterless, opaque, and ends exactly where the pane begins. A sheet still
+  cannot reach the story, because `#app` is not an ancestor of any `<dialog>`.
 - **Playwright is Chromium and WebKit.** iOS/Safari behaviour is verified
   manually on the user's device; never claim a device check you did not run.
   WebKit has no CDP, so a real touch drag cannot be dispatched there: the
@@ -378,10 +391,21 @@ the gate. CI checks out full history because the build number is the commit coun
 
 ## 7. Current state (2026-12-07)
 
-- Version 0.25.5; display modes, inline runs, the three language modes,
+- Version 0.25.6; display modes, inline runs, the three language modes,
   language order, IPA/pinyin, reading time, chapter sharing, and the L0–L2 Words
   screen and word card are in the app code; latest pushes may be ahead of the
   deployed build shown in the Library tag.
+- 0.25.6 moves the reading bar out of the scroll pane and drops its blur. On
+  iPad in landscape the bar sometimes vanished — its space stayed reserved,
+  the story filled it — and a rubber-band pull brought it back; the reporter
+  suspected page zoom above 100%. The bar was the only element that was both
+  `position: sticky` inside the accelerated `#app` scroller and carried a live
+  `backdrop-filter: blur(12px)`, so its top was recomputed every frame and a
+  zoom re-rasterized it. `body` is now a two-row grid (`#chrome` + `#app`), the
+  bar is `static` and opaque, and the sheet guarantee is unchanged (`#app` is
+  still not an ancestor of any `<dialog>`). `scrollToPair`/`topPairId` and the
+  three e2e specs that measured the bar's height now anchor on the pane's own
+  top edge. Verified in Chromium and WebKit; the device check is the user's.
 - 0.25.5 stops a single-language screen from declaring a language it does not
   contain. `.reader` was tagged with the book's source unconditionally, so
   `Translation only` presented an English page labelled `de`; the iOS

@@ -244,17 +244,16 @@ test('a saved word opens its sentence and its note, then jumps back to it', asyn
     return !!pair && (app?.scrollTop ?? 0) > 0;
   });
   const geometry = await page.evaluate(() => {
-    const app = document.querySelector('#app');
-    const topbar = document.querySelector('.topbar');
+    const app = document.getElementById('app')!;
     const pair = document.querySelector('.pair[data-pair-id="p2"]');
     return {
-      scroll: app?.scrollTop ?? 0,
-      anchor: (topbar?.getBoundingClientRect().height ?? 0) + 8,
+      scroll: app.scrollTop,
+      anchor: app.getBoundingClientRect().top + 8,
       top: pair?.getBoundingClientRect().top ?? -1,
     };
   });
   expect(geometry.scroll).toBeGreaterThan(0);
-  // The pair lands just under the sticky bar, which is the reader's own anchor.
+  // The pair lands just under the bar, which is the pane's own top edge.
   expect(Math.abs(geometry.top - geometry.anchor)).toBeLessThan(2);
 
   const jumped = page.locator('.pair[data-pair-id="p2"]');
