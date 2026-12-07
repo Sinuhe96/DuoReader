@@ -10,8 +10,7 @@
  * block-level element starts a block, and unknown inline elements contribute
  * only their text (counted in `unwrapped`).
  */
-import { JSDOM } from 'jsdom';
-
+import { parseXhtml } from '../lib/xhtml.ts';
 import type { BlockType, MarkStyle } from './schema.ts';
 
 export type Token =
@@ -44,6 +43,43 @@ const BLOCK_TAGS: Record<string, BlockType> = {
   dd: 'blockquote',
 };
 
+/**
+ * Containers that become a paragraph when they hold text directly and no
+ * block-level child. `src/reader/parse.ts` splits such a container the same
+ * way; without this, an edition whose paragraphs are `<div class="normal">`
+ * (Anton Taucht Ab) reads as an empty chapter, because `visit` only follows
+ * elements and the prose sits in text nodes.
+ */
+const CONTAINER_TAGS: Record<string, BlockType> = {
+  div: 'p',
+  section: 'p',
+  article: 'p',
+  aside: 'p',
+  header: 'p',
+  footer: 'p',
+  main: 'p',
+  nav: 'p',
+  figure: 'p',
+  figcaption: 'p',
+  center: 'p',
+  address: 'p',
+  pre: 'p',
+  caption: 'p',
+  dt: 'p',
+  dl: 'p',
+  fieldset: 'p',
+  form: 'p',
+  details: 'p',
+};
+
+/** Whether a container wraps block-level elements rather than prose. */
+function hasBlockChild(element: Element): boolean {
+  return Array.from(element.children).some(
+    (child) => BLOCK_TAGS[child.localName.toLowerCase()] !== undefined ||
+      CONTAINER_TAGS[child.localName.toLowerCase()] !== undefined,
+  );
+}
+
 /** Tags whose content is structure, not prose. */
 const SKIP_TAGS: Record<string, true> = { script: true, style: true, head: true, title: true };
 
@@ -62,7 +98,9 @@ const WRAPPERS: Record<string, true> = {
 const ZERO_WIDTH = /[\u200b-\u200d\ufeff]/g;
 
 export function readChapter(html: string): RawChapter {
-  const document = new JSDOM(html, { contentType: 'text/html' }).window.document;
+  // XHTML self-closing tags (`<title/>`, `<link/>`, `<meta/>`) are common in
+  // EPUBs; the HTML parser never closes `<title/>` and swallows the body.
+  const document = parseXhtml(html);
   const blocks: RawBlock[] = [];
   const unwrapped: Record<string, number> = {};
   const warnings: string[] = [];
@@ -136,6 +174,11 @@ export function readChapter(html: string): RawChapter {
       const type = BLOCK_TAGS[tag];
       if (type) {
         render(child, type);
+        continue;
+      }
+      const container = CONTAINER_TAGS[tag];
+      if (container && !hasBlockChild(child)) {
+        render(child, container);
         continue;
       }
       if (tag === 'img' || tag === 'image') {

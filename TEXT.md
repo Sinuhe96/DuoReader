@@ -7,15 +7,22 @@ Turns an EPUB chapter into a **plain-text skeleton** the translator can work on
 without markup, then puts the formatting back from the translation's own
 punctuation. The translator never sees a tag; the tags are not lost either.
 
-Run every command from the repository root. In `npm run text -- …`, the `--`
-is npm's separator: leave one space on each side. The tool receives everything
-after it.
+Run from the repository root. Every option accepts both `--name value` and
+`--name=value`, and options may come before or after the positional arguments.
 
 ```
+npm run text -- extract "<epub>" --list
 npm run text -- extract "<epub>" "<chapter title>" out/text/<case> --target de
 npm run text -- apply   out/text/<case> [rows.jsonl] --target de
 npm run text -- apply   out/text/<case> --target de
 ```
+
+Chapter documents are parsed as XHTML (`application/xhtml+xml`), because EPUB
+chapters use self-closing `<title/>`, `<link/>`, and `<meta/>`: the HTML parser
+never closes `<title/>` and swallows the body, which made whole books extract
+as zero units. Prose that sits directly in a `<div>` or `<section>` (no `<p>`)
+becomes a paragraph, the same split `src/reader/parse.ts` applies to a plain
+EPUB.
 
 Contract for the archive the reader consumes: `DATA-FORMAT.md`. Alignment of two
 existing editions: `ALIGNMENT.md`. Authored collections: `stories/README.md`.

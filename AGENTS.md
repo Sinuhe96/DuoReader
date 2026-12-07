@@ -378,10 +378,25 @@ the gate. CI checks out full history because the build number is the commit coun
 
 ## 7. Current state (2026-12-07)
 
-- Version 0.25.3; display modes, inline runs, the three language modes,
+- Version 0.25.4; display modes, inline runs, the three language modes,
   language order, IPA/pinyin, reading time, chapter sharing, and the L0–L2 Words
   screen and word card are in the app code; latest pushes may be ahead of the
   deployed build shown in the Library tag.
+- 0.25.4 fixes chapter extraction for editions whose XHTML uses self-closing
+  head tags. `tools/text/html.ts` parsed with the HTML content type, where
+  `<title/>` never closes and swallows the body: *Anton Taucht Ab* listed six
+  real NCX chapters and 19 spine documents but every `extract` reported
+  `0 units`, while `epub-images` on the same chapter found no image either.
+  `tools/lib/xhtml.ts` parses `application/xhtml+xml` first and falls back to
+  the HTML parser only for a document that is not well-formed; the text reader,
+  the image extractor, and the align adapter all use it. Prose sitting directly
+  in a `<div>`/`<section>` without a `<p>` (`div.normal` throughout Anton)
+  becomes a paragraph, matching `src/reader/parse.ts`. `extract --list` prints
+  chapter titles and hrefs, and a document that yields no blocks is now an
+  error instead of an empty skeleton. Verified: Anton `d_006` 71 units/753
+  words/2 images, `d_012` 121 units/1077 words, `d_020` 110 units/933 words;
+  Fable chapters unchanged (`text.test.ts`, `epub-images.test.ts`,
+  `alignment.test.ts`).
 - 0.25.3 moves argument grammar and path resolution to `tools/lib/cli.ts`.
   Options may appear anywhere, `--name=value` equals `--name value`, `--`
   ends option parsing, and `--help`/`-h` prints usage; unknown options and

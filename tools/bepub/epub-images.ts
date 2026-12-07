@@ -18,6 +18,8 @@ import { fileURLToPath } from 'node:url';
 import { unzipSync, type Unzipped } from 'fflate';
 import { JSDOM } from 'jsdom';
 
+import { parseXhtml } from '../lib/xhtml.ts';
+
 const decoder = new TextDecoder('utf-8');
 
 const MEDIA_TYPES: Record<string, string> = {
@@ -182,7 +184,7 @@ export function findChapterImages(
 
   const bytes = file(files, chapter.href);
   if (!bytes) throw new Error(`EPUB is missing ${chapter.href}.`);
-  const dom = new JSDOM(decoder.decode(bytes), { contentType: 'text/html' }).window.document;
+  const dom = parseXhtml(decoder.decode(bytes));
 
   const images: ExtractedImage[] = [];
   const seen = new Set<string>();

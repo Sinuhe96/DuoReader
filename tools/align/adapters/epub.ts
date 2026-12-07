@@ -3,6 +3,7 @@ import { posix } from 'node:path';
 import { unzipSync, type Unzipped } from 'fflate';
 import { JSDOM } from 'jsdom';
 import type { Chapter, Doc, Paragraph } from '../model.ts';
+import { parseXhtml } from '../../lib/xhtml.ts';
 
 interface ManifestItem {
   id: string;
@@ -268,8 +269,8 @@ export async function readEpub(path: string, options: EpubOptions): Promise<Doc>
     if (options.maxChapters !== undefined && chapters.length >= options.maxChapters) break;
     const bytes = file(files, item.href);
     if (!bytes) continue;
-    const dom = new JSDOM(decoder.decode(bytes), { contentType: 'text/html' });
-    const body = dom.window.document.body;
+    const dom = parseXhtml(decoder.decode(bytes));
+    const body = dom.body;
     if (!body) continue;
 
     let paragraphs = collectParagraphs(body, options);

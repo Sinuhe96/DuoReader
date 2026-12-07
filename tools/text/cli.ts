@@ -28,7 +28,7 @@ import { bindChapter, bindGlossary } from './bind.ts';
 import { extractSkeleton } from './extract.ts';
 import { promptText } from './prompt.ts';
 import { formatVocabulary, parseVocabulary } from './vocabulary.ts';
-import { chapterSource } from './epub.ts';
+import { chapterSource, listChapters } from './epub.ts';
 import { readChapter } from './html.ts';
 import { detectRefrains, mergeRefrains, parseRefrains, writeRefrains } from './refrains.ts';
 import { renderDocument, type RenderResult } from './render.ts';
@@ -38,6 +38,7 @@ import type { Refrain, Rows, Skeleton, Vocabulary } from './schema.ts';
 function usage(): string {
   return (
     'Usage (from the repository root; the "--" is npm\'s separator):\n' +
+    '  npm run text -- extract <epub> --list   (chapter titles and hrefs)\n' +
     '  npm run text -- extract <epub> <chapter> <out-dir> ' +
     '[--source <code>] [--target <code>] [--refrains <file>] [--brief <file>]\n' +
     '  npm run text -- apply <out-dir> [rows] [--target <code>] [--vocabulary <file>] [--refrains <file>]\n' +
@@ -56,18 +57,24 @@ const VALUE_OPTIONS: Record<string, true> = {
   'glossary-source-title': true, 'glossary-target-title': true,
 };
 
-const SWITCHES: Record<string, true> = { force: true };
+const SWITCHES: Record<string, true> = { force: true, list: true };
 
 interface CliArgs {
   positionals: string[];
   flags: Record<string, string>;
   force: boolean;
+  list: boolean;
 }
 
 /** Command meanings only; the token grammar lives in `tools/lib/cli.ts`. */
 function parseArgs(args: string[]): CliArgs {
   const parsed = parseCliArgs(args, { values: VALUE_OPTIONS, switches: SWITCHES, usage: usage() });
-  return { positionals: parsed.positionals, flags: parsed.flags, force: parsed.switches.force === true };
+  return {
+    positionals: parsed.positionals,
+    flags: parsed.flags,
+    force: parsed.switches.force === true,
+    list: parsed.switches.list === true,
+  };
 }
 
 interface CasePaths {
@@ -173,8 +180,13 @@ async function loadReturned(
 }
 
 async function extractCommand(args: string[]): Promise<void> {
-  const { positionals, flags } = parseArgs(args);
+  const { positionals, flags, list } = parseArgs(args);
   const [epub, chapter, outDir] = positionals;
+  if (epub && list) {
+    const files = unzipSync(new Uint8Array(await readFile(epub)));
+    for (const item of listChapters(files)) console.log(`${item.title}\t${item.href}`);
+    return;
+  }
   if (!epub || !chapter || !outDir) {
     console.error(usage());
     process.exitCode = 1;
@@ -184,6 +196,16 @@ async function extractCommand(args: string[]): Promise<void> {
   const source = chapterSource(files, chapter, flags.source ?? 'en');
   const target = flags.target ?? 'xx';
   const raw = readChapter(source.html);
+  // A document that yields no blocks at all is almost never a real chapter:
+  // an image-only cover still has one image block. It usually means the markup
+  // was parsed in a way that hid the body, so say so instead of writing an
+  // empty skeleton the user will read as "the tool found the chapter but no
+  // text".
+  if (raw.blocks.length === 0) {
+    throw new Error(
+      `no text found in ${source.href} (${source.title}); the document may be empty or markup this reader skips`,
+    );
+  }
 
   const first = extractSkeleton(raw.blocks, [], {
     docId: docId(source.title, source.href),

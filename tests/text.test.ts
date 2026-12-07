@@ -277,6 +277,25 @@ describe('blocks and line breaks', () => {
     expect(result.html).toContain('<p>Un.</p>');
     expect(result.untranslated).toEqual([1]);
   });
+
+  it('reads XHTML with self-closing head tags and div paragraphs', () => {
+    // Both halves are load-bearing: `<title/>` parsed as HTML eats the body,
+    // and prose in `<div class="normal">` is not inside a text element.
+    const chapter = readChapter(
+      '<?xml version="1.0" encoding="utf-8"?>' +
+        '<html xmlns="http://www.w3.org/1999/xhtml"><head><title/><link href="a.css" rel="stylesheet"/></head>' +
+        '<body class="kap"><div class="bild"><img alt="a.jpg" src="images/a.jpg"/></div>' +
+        '<div class="normal">Hallo Welt. Zweiter Satz.</div>' +
+        '<div class="normal">»Wer da?« fragt er.</div></body></html>',
+    );
+    expect(chapter.blocks.map((block) => block.type)).toEqual(['image', 'p', 'p']);
+    const skeleton = extractSkeleton(chapter.blocks, [], { docId: 'test', lang: 'de', title: 'Test' });
+    expect(skeleton.units.map((unit) => unit.text)).toEqual([
+      'Hallo Welt.',
+      'Zweiter Satz.',
+      '»Wer da?« fragt er.',
+    ]);
+  });
 });
 
 describe('phrase table', () => {
