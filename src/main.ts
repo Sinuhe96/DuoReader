@@ -3108,9 +3108,18 @@ function renderReader(options: { eagerImages?: boolean } = {}): void {
   bar.append(heading, controls);
   header.append(bar);
 
+  // One language is the page's primary line: the document tag and the reader
+  // container both carry it, so a reader that filters or picks a voice by the
+  // declared language never sees a page labelled with a language it does not
+  // contain. `Languages` and `Order` decide which line leads.
+  const targetLeads =
+    settings.languages === 'target' ||
+    (settings.languages === 'both' && settings.languageOrder === 'target-first');
+  const primaryLang = (targetLeads ? book.targetLang : book.sourceLang) || 'und';
+
   const main = document.createElement('main');
   main.className = 'reader';
-  main.lang = book.sourceLang;
+  main.lang = primaryLang;
   main.addEventListener('pointerdown', (event) => {
     if (event.isPrimary) {
       tapOrigin = { x: event.clientX, y: event.clientY, at: performance.now() };
@@ -3258,17 +3267,11 @@ function renderReader(options: { eagerImages?: boolean } = {}): void {
   }
 
   app.replaceChildren(header, main);
-  // The document's own language is the page a screen reader or an OS reader
+  // The document's own language is what a screen reader or an OS page reader
   // (`Speak Screen`) picks its voice from before it reaches the first line.
-  // A fixed `lang="en"` made every book read in English. The primary visible
-  // line decides — `Languages` and `Order` change which line leads, so a
-  // translation-only book reads in the translation — and each line still
-  // carries its own tag, so both languages stay correct below that.
-  const targetLeads =
-    settings.languages === 'target' ||
-    (settings.languages === 'both' && settings.languageOrder === 'target-first');
-  document.documentElement.lang =
-    (targetLeads ? book.targetLang : book.sourceLang) || 'und';
+  // It must be a language the page actually contains: with `Translation only`
+  // the old fixed source tag declared a language the reader could not find.
+  document.documentElement.lang = primaryLang;
 }
 
 /**

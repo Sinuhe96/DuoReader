@@ -378,10 +378,23 @@ the gate. CI checks out full history because the build number is the commit coun
 
 ## 7. Current state (2026-12-07)
 
-- Version 0.25.4; display modes, inline runs, the three language modes,
+- Version 0.25.5; display modes, inline runs, the three language modes,
   language order, IPA/pinyin, reading time, chapter sharing, and the L0–L2 Words
   screen and word card are in the app code; latest pushes may be ahead of the
   deployed build shown in the Library tag.
+- 0.25.5 stops a single-language screen from declaring a language it does not
+  contain. `.reader` was tagged with the book's source unconditionally, so
+  `Translation only` presented an English page labelled `de`; the iOS
+  Accessibility Reader showed it blank, because the declared language had no
+  text. `renderReader` now computes one `primaryLang` (`Order` and `Languages`
+  decide which line leads) and puts it on both `.reader` and `<html>`. The
+  per-line `lang` tags were never wrong — external apps that read the shared
+  text always got the right language. `language-tags.spec.ts` asserts the
+  declared language is always one the DOM renders, across both modes, both
+  orders, in Chromium and WebKit. Known limit unchanged: an OS page reader
+  speaks a bilingual page in one voice and does not reliably switch at the
+  second `lang` boundary; sharing the chapter (§22) is the correct single-
+  language path.
 - 0.25.4 fixes chapter extraction for editions whose XHTML uses self-closing
   head tags. `tools/text/html.ts` parsed with the HTML content type, where
   `<title/>` never closes and swallows the body: *Anton Taucht Ab* listed six
@@ -442,8 +455,11 @@ the gate. CI checks out full history because the build number is the commit coun
   because a voice reads one — reading both would double the audio.
   `share.spec.ts` covers the payload, the glyph bar at 390 px, and the
   clipboard fallback in Chromium and WebKit; `sheet-scroll.spec.ts` gains the
-  share sheet. Not device-verified; `navigator.share` in an installed Home
-  Screen app needs the phone check (`DESIGN.md` §22).
+  share sheet. Device-verified on iPhone on 2026-12-07: both languages of a
+  bilingual book reach ElevenReader through the share sheet, each read in the
+  language picked. The OS Accessibility Reader is the known gap — it speaks a
+  mixed page in one voice and does not switch at the second `lang` boundary
+  (`DESIGN.md` §22), which is why share-as-text is the recommended path.
 - 0.21.0 renames the product to **Linguet** with the description
   "Your offline-first bilingual reading companion" and replaces every PWA icon
   with the generated set: `public/icons/icon-<size>.png` (72–512, `any`),

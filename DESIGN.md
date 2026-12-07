@@ -706,6 +706,11 @@ configuration that matters and the one CI cannot check — Playwright stubs
 sheet itself needs the device check. WebKit is covered too: the suite asserts
 the payload and the fallback in both engines.
 
+**Device check, iPhone (2026-12-07).** Confirmed for a bilingual book: both
+languages reach ElevenReader through the share sheet, and the text read aloud
+there is the language that was picked, not a mix. That is the feature's purpose
+and it holds.
+
 ### The document language
 
 A page reader that speaks the whole page — VoiceOver's `Speak Screen`, Safari's
@@ -715,10 +720,17 @@ reader that switches voice per element. So the reading screen sets
 `document.documentElement.lang` to the **primary visible line's** language on
 every repaint: the target when `Languages` is `Translation only`, or `Both` with
 `Order` at `Translation first`; the source otherwise. The shelf puts `en` back.
-The chapter's chrome (the version/pairs meta line, parser warnings, `End of
+
+The reader container (`.reader`) carries the same language as the document, so
+the page never declares a language it does not contain. Before 0.25.5 the
+container was tagged with the book's source unconditionally: `Translation
+only` rendered English under a German tag, and the iOS Accessibility Reader
+showed the page blank — the declared language had no text behind it. The
+chapter's chrome (the version/pairs meta line, parser warnings, `End of
 chapter`) is `lang="en"` and `aria-hidden`, so it never reads as story text.
 
-Consequence for a bilingual page: an OS page reader still alternates the two
-voices by line, and only the document voice is guaranteed correct — which is why
-share-as-text (§22) is the reliable path to a single-language TTS app. The
-document tag fixes the wrong-voice-first-line case, not the mixing itself.
+Consequence for a bilingual page: an OS page reader speaks in one voice and
+does not reliably switch at the second `lang` boundary, so a mixed page stays a
+mixed result. That is a platform limitation, not a defect to chase — sharing the
+chapter as one language (§22) is the correct path for a TTS reader, and it is
+device-verified on iPhone with ElevenReader.
