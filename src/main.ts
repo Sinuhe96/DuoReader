@@ -75,11 +75,13 @@ import {
   saveBook,
   savePosition,
   saveSettings,
+  saveVocabularyEntries,
   saveVocabularyEntry,
   saveVocabularyStatus,
   type LibraryBook,
 } from './storage/library';
 import {
+  deckBooks,
   filterVocabulary,
   findDuplicateVocabulary,
   groupVocabulary,
@@ -87,11 +89,14 @@ import {
   mergeVocabularyEntry,
   pairCodes,
   pairTitle,
+  planGlossaryBatch,
   READER_STATUSES,
   statusCounts,
   VOCABULARY_STATUSES,
   vocabularyCsv,
   vocabularyFileName,
+  type BookFilter,
+  type GlossaryCandidate,
   type LanguageGroup,
   type StatusFilter,
 } from './reader/vocabulary';
@@ -869,6 +874,7 @@ function openWords(): void {
   let selected: string | null = null;
   let query = '';
   let status: StatusFilter = 'all';
+  let bookFilter: BookFilter = 'all';
   let exporting = false;
   // Bumped by every render, so a late note read cannot paint over a new view.
   let renderToken = 0;
@@ -1006,6 +1012,7 @@ function openWords(): void {
     if (reset) {
       query = '';
       status = 'all';
+      bookFilter = 'all';
     }
     view.replaceChildren();
 
@@ -1067,7 +1074,49 @@ function openWords(): void {
     const line = document.createElement('p');
     line.className = 'words-status-line';
     line.setAttribute('role', 'status');
-    body.append(title, meta, search, statusRow, list, line);
+
+    // A deck can hold two editions of one work, and only one is being read:
+    // the book chips appear only when there is something to choose between, so
+    // a single-book deck keeps the short list it had before.
+    const books = deckBooks(group.entries);
+    if (
+      bookFilter !== 'all' &&
+      !books.some((candidate) => candidate.id === bookFilter)
+    ) {
+      bookFilter = 'all';
+    }
+    const bookRow = document.createElement('div');
+    bookRow.className = 'words-status words-books';
+    bookRow.setAttribute('role', 'group');
+    bookRow.setAttribute('aria-label', 'Book');
+    const bookChips = new Map<string, HTMLButtonElement>();
+    if (books.length > 0) {
+      const options = [
+        { id: 'all', label: 'All books', count: group.entries.length },
+        ...books.map((candidate) => ({
+          id: candidate.id,
+          label: candidate.title,
+          count: candidate.count,
+        })),
+      ];
+      for (const option of options) {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'words-chip';
+        chip.dataset.book = option.id;
+        chip.textContent = `${option.label} ${option.count}`;
+        chip.title = option.label;
+        chip.addEventListener('click', () => {
+          bookFilter = option.id;
+          updateRows();
+        });
+        bookChips.set(option.id, chip);
+        bookRow.append(chip);
+      }
+      body.append(title, meta, search, bookRow, statusRow, list, line);
+    } else {
+      body.append(title, meta, search, statusRow, list, line);
+    }
 
     const foot = document.createElement('div');
     foot.className = 'words-foot';
@@ -1085,7 +1134,7 @@ function openWords(): void {
     const exportGroup = async (): Promise<void> => {
       const groupNow = current();
       if (!groupNow || exporting) return;
-      const rows = filterVocabulary(groupNow.entries, query, status);
+      const rows = filterVocabulary(groupNow.entries, query, status, bookFilter);
       if (rows.length === 0) return;
       exporting = true;
       updateRows();
@@ -1121,14 +1170,17 @@ function openWords(): void {
     updateRows = (): void => {
       const groupNow = current();
       if (!groupNow) return;
-      const counts = statusCounts(groupNow.entries, query);
+      const counts = statusCounts(groupNow.entries, query, bookFilter);
       for (const [id, chip] of chips) {
         const label =
           id === 'all' ? 'All' : (VOCABULARY_STATUSES.find((item) => item.id === id)?.label ?? id);
         chip.textContent = `${label} ${counts[id]}`;
         chip.setAttribute('aria-pressed', String(id === status));
       }
-      const visible = filterVocabulary(groupNow.entries, query, status);
+      for (const [id, chip] of bookChips) {
+        chip.setAttribute('aria-pressed', String(id === bookFilter));
+      }
+      const visible = filterVocabulary(groupNow.entries, query, status, bookFilter);
       list.replaceChildren();
       if (visible.length === 0) {
         const empty = document.createElement('li');
@@ -1155,13 +1207,17 @@ function openWords(): void {
         groupNow.sourceLang,
         groupNow.targetLang,
       )} · UTF-8`;
+      const chosenBook = books.find((candidate) => candidate.id === bookFilter);
       meta.textContent = [
         pairCodes(groupNow.sourceLang, groupNow.targetLang),
         `${groupNow.entries.length} ${groupNow.entries.length === 1 ? 'word' : 'words'}`,
+        chosenBook ? chosenBook.title : '',
         groupNow.exportedAt
           ? `exported ${formatShortDate(groupNow.exportedAt)}`
           : 'not exported',
-      ].join(' · ');
+      ]
+        .filter(Boolean)
+        .join(' · ');
     };
 
     search.addEventListener('input', () => {
@@ -1279,6 +1335,154 @@ function openWords(): void {
     const noteBox = document.createElement('div');
     noteBox.className = 'words-detail-notes';
     body.append(noteBox);
+
+    // The card's own fields are the reader's: a base form, a part of speech,
+    // and the gloss. Editing them is one disclosure that opens in place, so a
+    // reader who only wants to mark a status never scrolls past three inputs.
+    const editToggle = document.createElement('button');
+    editToggle.type = 'button';
+    editToggle.className = 'words-edit-toggle';
+    editToggle.setAttribute('aria-expanded', 'false');
+    const editLabel = document.createElement('span');
+    editLabel.textContent = 'Edit base form and gloss';
+    const editChevron = document.createElement('span');
+    editChevron.className = 'words-edit-chevron';
+    editChevron.textContent = '›';
+    editChevron.setAttribute('aria-hidden', 'true');
+    editToggle.append(editLabel, editChevron);
+
+    const editPanel = document.createElement('div');
+    editPanel.className = 'words-edit-panel';
+    editPanel.hidden = true;
+
+    const baseField = document.createElement('label');
+    baseField.className = 'words-edit-field';
+    const baseCaption = document.createElement('span');
+    baseCaption.textContent = 'Base form';
+    const baseInput = document.createElement('input');
+    baseInput.type = 'text';
+    baseInput.maxLength = 80;
+    baseInput.value = entry.lemma ?? entry.surface;
+    baseInput.autocomplete = 'off';
+    baseInput.autocapitalize = 'off';
+    baseInput.spellcheck = false;
+    baseField.append(baseCaption, baseInput);
+
+    const posField = document.createElement('label');
+    posField.className = 'words-edit-field';
+    const posCaption = document.createElement('span');
+    posCaption.textContent = 'Part of speech';
+    const posInput = document.createElement('input');
+    posInput.type = 'text';
+    posInput.maxLength = 12;
+    posInput.value = entry.pos ?? '';
+    posInput.placeholder = 'noun, verb…';
+    posInput.autocomplete = 'off';
+    posInput.autocapitalize = 'off';
+    posInput.spellcheck = false;
+    posField.append(posCaption, posInput);
+
+    const glossField = document.createElement('label');
+    glossField.className = 'words-edit-field';
+    const glossCaption = document.createElement('span');
+    glossCaption.textContent = 'Gloss';
+    const glossInput = document.createElement('input');
+    glossInput.type = 'text';
+    glossInput.maxLength = 120;
+    glossInput.value = entry.entry;
+    glossInput.autocomplete = 'off';
+    glossInput.autocapitalize = 'off';
+    glossInput.spellcheck = false;
+    glossField.append(glossCaption, glossInput);
+
+    const editActions = document.createElement('div');
+    editActions.className = 'words-edit-actions';
+    const editSave = document.createElement('button');
+    editSave.type = 'button';
+    editSave.className = 'words-edit-save';
+    editSave.textContent = 'Save changes';
+    const editCancel = document.createElement('button');
+    editCancel.type = 'button';
+    editCancel.className = 'words-edit-cancel';
+    editCancel.textContent = 'Cancel';
+    editActions.append(editSave, editCancel);
+
+    const editLine = document.createElement('p');
+    editLine.className = 'words-edit-line';
+    editLine.setAttribute('role', 'status');
+    editLine.setAttribute('aria-live', 'polite');
+
+    editPanel.append(baseField, posField, glossField, editActions, editLine);
+    body.append(editToggle, editPanel);
+
+    editToggle.addEventListener('click', () => {
+      const open = editPanel.hidden;
+      editPanel.hidden = !open;
+      editToggle.setAttribute('aria-expanded', String(open));
+      editChevron.textContent = open ? '⌄' : '›';
+      if (open) baseInput.focus();
+    });
+    editCancel.addEventListener('click', () => {
+      baseInput.value = entry.lemma ?? entry.surface;
+      posInput.value = entry.pos ?? '';
+      glossInput.value = entry.entry;
+      editLine.textContent = '';
+      delete editLine.dataset.tone;
+      editPanel.hidden = true;
+      editToggle.setAttribute('aria-expanded', 'false');
+      editChevron.textContent = '›';
+      editToggle.focus();
+    });
+
+    editSave.addEventListener('click', () => {
+      const typedBase = baseInput.value.trim().slice(0, 80);
+      const typedPos = posInput.value.trim().slice(0, 12).toLowerCase();
+      const typedGloss = glossInput.value.trim().slice(0, 120);
+      // The base form is the headword: an empty field means the surface itself.
+      const next: VocabularyEntry = {
+        ...entry,
+        term: typedBase || entry.surface,
+        pos: typedPos || undefined,
+        entry: typedGloss,
+        glossSource: typedGloss === entry.entry ? entry.glossSource : 'user',
+      };
+      if (typedBase && typedBase !== entry.surface) {
+        next.lemma = typedBase;
+        next.lemmaSource = 'user';
+      } else {
+        delete next.lemma;
+        delete next.lemmaSource;
+      }
+      if (next.term === entry.term && next.pos === entry.pos && next.entry === entry.entry) {
+        editLine.textContent = 'No change to save.';
+        delete editLine.dataset.tone;
+        return;
+      }
+      const duplicate = findDuplicateVocabulary(entries, next);
+      if (duplicate) {
+        editLine.textContent = `“${duplicate.term}” is already a card in this deck.`;
+        editLine.dataset.tone = 'error';
+        return;
+      }
+      editSave.disabled = true;
+      void (async () => {
+        try {
+          await saveVocabularyEntry(next);
+          Object.assign(entry, next);
+          entries = entries.map((row) => (row.id === entry.id ? { ...next } : row));
+          groups = groupVocabulary(entries);
+          renderDetail(
+            entry,
+            groups.find((candidate) => keyOf(candidate) === keyOf(group)) ?? group,
+          );
+        } catch (cause) {
+          console.warn('Could not save this word’s edits.', cause);
+          editLine.textContent = 'Could not save these changes.';
+          editLine.dataset.tone = 'error';
+          editSave.disabled = false;
+        }
+      })();
+    });
 
     // The reader's own judgement: `New` → `Learning` → `Known`. `Exported` is
     // not offered — the CSV writes it — and a status change keeps the card's
@@ -3333,6 +3537,99 @@ function renderReader(options: { eagerImages?: boolean } = {}): void {
   }
 
   main.append(article);
+
+  // The edition glossary is a word list, not prose: its chapter offers the one
+  // bulk write in the app. Every entry becomes a card in this book's deck,
+  // skipping headwords the deck already holds, and the button says the number
+  // that will actually appear. The preview is read before the tap so a slow
+  // store cannot make the button lie.
+  const glossaryCandidates: GlossaryCandidate[] = [];
+  for (const block of chapter.blocks) {
+    if (block.type !== 'pairs' || block.kind !== 'glossary') continue;
+    for (const pair of block.pairs) {
+      if (!pair.source) continue;
+      glossaryCandidates.push({
+        pairId: pair.id,
+        side: 'source',
+        start: 0,
+        end: pair.source.length,
+        term: pair.source,
+        surface: pair.source,
+        context: pair.source,
+        translation: pair.target,
+        entry: pair.target,
+      });
+    }
+  }
+  if (glossaryCandidates.length > 0) {
+    const batch = document.createElement('button');
+    batch.type = 'button';
+    batch.className = 'glossary-add';
+    batch.textContent = `Add ${glossaryCandidates.length} to Words`;
+    batch.disabled = false;
+    let busy = false;
+    batch.addEventListener('click', () => {
+      if (busy) return;
+      void (async () => {
+        busy = true;
+        batch.disabled = true;
+        const activeBook = book;
+        if (!activeBook) return;
+        try {
+          const deck = await listVocabularyForPair(
+            activeBook.sourceLang,
+            activeBook.targetLang,
+          );
+          const { add, skipped } = planGlossaryBatch(
+            glossaryCandidates,
+            deck,
+            activeBook.sourceLang,
+            activeBook.targetLang,
+          );
+          if (add.length > 0) {
+            const now = Date.now();
+            await saveVocabularyEntries(
+              add.map((candidate, index) => ({
+                id: `word-${now.toString(36)}-${index}-${crypto.randomUUID().slice(0, 8)}`,
+                bookId: activeBook.id,
+                bookTitle: activeBook.title,
+                sourceLang: activeBook.sourceLang,
+                targetLang: activeBook.targetLang,
+                chapterLabel: chapter?.label ?? '',
+                pairId: candidate.pairId,
+                side: candidate.side,
+                start: candidate.start,
+                end: candidate.end,
+                term: candidate.term,
+                surface: candidate.surface,
+                context: candidate.context,
+                translation: candidate.translation,
+                entry: candidate.entry,
+                glossSource: 'book' as const,
+                glossId: candidate.glossId,
+                status: 'new' as const,
+                tags: [],
+                createdAt: now + index,
+              })),
+            );
+          }
+          batch.setAttribute('aria-live', 'polite');
+          batch.textContent =
+            add.length > 0
+              ? `Added ${add.length} ${add.length === 1 ? 'word' : 'words'} ✓${
+                  skipped > 0 ? ` · ${skipped} already saved` : ''
+                }`
+              : 'All in Words already';
+        } catch (cause) {
+          console.warn('Could not add the glossary to Words.', cause);
+          batch.textContent = 'Could not add these words.';
+          busy = false;
+          batch.disabled = false;
+        }
+      })();
+    });
+    main.append(batch);
+  }
 
   const end = document.createElement('p');
   end.className = 'chapter-end';

@@ -472,6 +472,20 @@ describe('library storage', () => {
     });
   });
 
+  it('writes a glossary batch in one transaction', async () => {
+    await library.saveVocabularyEntries([
+      vocabulary,
+      { ...vocabulary, id: 'vocabulary-2', term: 'Welt', pairId: 'p2' },
+    ]);
+    expect((await library.listVocabulary()).map((row) => row.id).sort()).toEqual([
+      'vocabulary-1',
+      'vocabulary-2',
+    ]);
+    // An empty batch is a no-op, not an empty transaction.
+    await library.saveVocabularyEntries([]);
+    expect(await library.listVocabulary()).toHaveLength(2);
+  });
+
   it('marks an exported word but keeps the reader’s known state', async () => {
     await library.saveVocabularyEntry(vocabulary);
     await library.saveVocabularyEntry({

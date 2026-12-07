@@ -431,6 +431,19 @@ export async function saveVocabularyEntry(entry: VocabularyEntry): Promise<void>
   await db.put('vocabulary', entry);
 }
 
+/**
+ * The glossary batch: one transaction for the whole deck promotion, so a batch
+ * is all-or-nothing and never leaves half a glossary in the list.
+ */
+export async function saveVocabularyEntries(entries: VocabularyEntry[]): Promise<void> {
+  if (entries.length === 0) return;
+  const db = await database();
+  const tx = db.transaction('vocabulary', 'readwrite');
+  const store = tx.objectStore('vocabulary');
+  for (const entry of entries) await store.put(entry);
+  await tx.done;
+}
+
 /** Every saved word, for the Words screen's grouping. */
 export async function listVocabulary(): Promise<VocabularyEntry[]> {
   const db = await database();

@@ -8,9 +8,10 @@ It is a decision document first and an implementation plan second.
 carry the language pair since 0.17.4; L2's Words screen and Anki CSV shipped in
 0.18.0, its word card and jump in 0.19.0; 0.19.1 selects a Vietnamese word's
 whole syllable range; 0.26.0 makes a card's status the reader's and collapses a
-second save of the same headword onto the existing card. L2 remainder (per-word
-edit, glossary batch, book filter) and L3–L5 proposed. Verified in Chromium and
-WebKit e2e; device check pending. Last revised 2026-12-07.
+second save of the same headword onto the existing card; 0.27.0 finishes L2 with
+per-word editing, the book filter, and the glossary batch. L3–L5 proposed.
+Verified in Chromium and WebKit e2e; device check pending. Last revised
+2026-12-08.
 **Owner:** the single user of this app; there is no server and no multi-user data.
 
 ## 1. Purpose
@@ -344,6 +345,35 @@ holds captures from both languages of a bilingual book. Dedupe happens on the
 save path only: re-importing an edition, promoting a gloss, and the CSV are
 unaffected.
 
+**The card edits its own fields** (0.27.0). `Edit base form and gloss ›` opens
+three inputs inside the card — `Base form`, `Part of speech`, `Gloss` — and
+`Save changes` writes them back with `lemmaSource: 'user'` and, when the gloss
+changed, `glossSource: 'user'`. Typing the surface itself means "no base form"
+(the lemma is deleted, not stored as a duplicate of the surface). A base form
+that would collide with another card's headword and POS in the deck is refused
+by name — `"Haus" is already a card in this deck` — instead of creating the
+duplicate that `vocabularyKey` exists to prevent. A save with nothing changed
+writes nothing. `Cancel` restores the stored values, so a fat-fingered edit
+never leaves the card half-changed.
+
+**A deck filters by book when it spans more than one** (0.27.0). A second chip
+row appears above the status chips only when the pair holds words from two or
+more books, so a single-book deck keeps the short list. The chips carry each
+book's count and the export follows the same narrowing: exporting under one
+book writes that book's words and leaves the other's `exportedAt` untouched.
+
+**The glossary batch is one explicit button** (0.27.0). A chapter whose blocks
+came from `glossary-entry` containers ends with `Add N to Words` above
+`End of chapter`; the parser marks those blocks (`Block.kind === 'glossary'`),
+so prose can never offer the batch by accident. The count is computed before the
+tap from the deck's current contents, and a second tap says
+`All in Words already` rather than duplicating anything. Promoted records are
+`new`, carry `glossSource: 'book'`, the term as both `term` and `surface`, the
+term line as context and the translation as `entry`, and land in the book's
+language pair. Dedupe is by folded headword and side within the pair; a card the
+reader gave a `pos` is not claimed by a batch, because the glossary has no part
+of speech to match it.
+
 ### 5.4 Book glosses in the word sheet
 
 - A tap looks up the edition glosses for that pair: same `pairId` and
@@ -392,7 +422,7 @@ Ordered by impact per unit of work, not by feature list.
 | **L0 — Annotations core** (shipped 0.15.0) | DB v3, annotation store, sentence sheet, sentence highlight, notes; pair-range marks for paragraph mode | Highlight a pair, add a note, relaunch, both return |
 | **L1 — Word capture** (shipped 0.16.0) | DB v5 vocabulary and glossaries; point-to-offset mapping, `Intl.Segmenter` expansion, word highlight and marks, Save with the surface and an editable base form; matching book gloss in the sheet; gloss parser | Tap a German word, see both sentences and its gloss, save it |
 | **L2 — Review screen** (shipped 0.18.0) | Words sheet: one card per language pair (largest first, count, export date), a pushed per-pair list with search over headword/surface/gloss/book, status chips, newest-first rows; per-pair CSV with the fixed Anki field order, UTF-8 BOM, notes joined by pair, and `exported` written back (DB v6 `by-languages`) | Save two words in one pair and one in another, open Library → Words, export a pair; the other pair's words stay out of the file, and the exported date survives a reload |
-| **L2 remainder** | Per-word edit and status changes (`learning`/`known`) — status and dedupe shipped 0.26.0; still to build: editing the gloss and lemma from the card, the book filter, and the glossary `Add all N` | Mark a word `known` from the list; saving a second occurrence of the same lemma updates one card |
+| **L2 remainder** (shipped 0.27.0) | Per-word edit (base form, part of speech, gloss, saved with `'user'` provenance and refused on a headword collision), the book filter inside a pair, and the glossary `Add all N` batch behind an explicit button on a `glossary-entry` chapter | Mark a word `known` from the card, edit its base form and gloss, filter a two-book deck to one edition, and add a glossary's terms once — a second tap adds nothing |
 | **L3 — TTS** | `speechSynthesis` for word and sentence, rate and voice choice, stop on navigation | Read a paragraph aloud; word taps speak the word |
 | **L4 — Lookup and base forms** | Keep native selection and iOS Look Up unobstructed; add Define (online); optional installable lemma pack offering base-form candidates with POS | Select a word offline → Look Up works; online, Define opens the service; a captured `verflucht` offers `verflucht (adj)` and `verfluchen (verb)` |
 | **L5 — AI enrichment** | Explain word, phrase, idiom, usage; quiz items from vocabulary; cached results | Every AI result re-opens offline |

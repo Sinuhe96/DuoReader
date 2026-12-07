@@ -591,7 +591,7 @@ function parseChapter(
     };
   }
 
-  const addPairs = (pairElements: Element[]): void => {
+  const addPairs = (pairElements: Element[], kind?: 'glossary'): void => {
     const pairs: Pair[] = [];
     for (const pairElement of pairElements) {
       const sourceElement = descendantsByClass(pairElement, 'reader-src')[0];
@@ -616,7 +616,7 @@ function parseChapter(
       });
     }
     if (pairs.length > 0) {
-      blocks.push({ type: 'pairs', pairs });
+      blocks.push(kind ? { type: 'pairs', pairs, kind } : { type: 'pairs', pairs });
       pairCount += pairs.length;
     }
   };
@@ -750,7 +750,9 @@ function parseChapter(
       return;
     }
     if (Array.from(element.children).some((child) => hasClass(child, 'reader-pair'))) {
-      addPairs(pairElements);
+      // A container named `glossary-entry` is the edition's key vocabulary, not
+      // prose: the reader offers it as one batch instead of a reading passage.
+      addPairs(pairElements, hasClass(element, 'glossary-entry') ? 'glossary' : undefined);
       addImages(element);
       return;
     }

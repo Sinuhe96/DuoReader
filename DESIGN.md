@@ -217,9 +217,11 @@ Separate document: **`LEARNING.md`**. It owns the learning loop — annotations,
 
 The only commitments here: reading stays the primary mode, the core capture/review loop works offline, and any network feature is an explicit user action. L0 (annotations core) shipped in 0.15.0: tapping a sentence opens a modal sheet, `Highlight` writes a sentence annotation, `Note` writes a note annotation, both survive a reload, and the chapter repaints the marks when the sheet closes. Sentence mode marks both lines; paragraph mode marks the pair's range inside the joined paragraph. `Done` saves the note; `Remove note` deletes a stored one. A plain EPUB block has no pair, so it becomes a synthetic `text:<path>@<n>` passage: the same sheet is titled `Passage` and the whole block is highlighted or noted. Annotations load by chapter (DB v4 `by-book-chapter`), so opening a book does not pay for notes in chapters it does not render. L1 shipped in 0.16.0: a tap resolves a word with `Intl.Segmenter`, the sheet shows the word, an editable base form, and a matching edition gloss, and `Save` writes a vocabulary record (DB v5); `Highlight word` adds a ranged mark, and the sheet keeps the sentence highlight and note. Glossaries are optional edition data and never become vocabulary on import. 0.17.0 splits the word sheet into `Word` and `Sentence` segments so neither job scrolls past the other. L2's Words screen shipped in 0.18.0: Library → `Words` lists
 one card per language pair, opens a per-pair list with search and status
-filters, and exports that pair's Anki CSV (DB v6 `by-languages`); the remaining
-L2 work (per-word gloss and lemma editing, the book filter, the glossary batch)
-is in `LEARNING.md` §6. 0.19.0 makes a row
+filters, and exports that pair's Anki CSV (DB v6 `by-languages`). 0.27.0
+completes L2: the card edits its own base form, part of speech, and gloss; the
+pair list narrows by book when a deck spans more than one; and a
+`glossary-entry` chapter offers one explicit `Add N to Words`, written in one
+transaction after the deck is deduped. 0.19.0 makes a row
 a card: the pair's source with the word marked, its translation, gloss, and
 note, and `Go to word` opens the book at that pair. 0.26.0 makes the card write
 the reader's own status (`New`/`Learning`/`Known`, never the CSV's `Exported`)

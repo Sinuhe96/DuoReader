@@ -1717,6 +1717,139 @@ figure img {
   flex: 1 1 0;
 }
 
+/* Book chips only appear when a deck spans several editions, so they wrap
+   instead of taking a fixed third of the row. */
+.words-books {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.words-books .words-chip {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.words-edit-toggle {
+  display: flex;
+  width: 100%;
+  min-height: var(--tap-target);
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0 0.1rem;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-size: 0.9rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.words-edit-chevron {
+  color: var(--muted);
+  font-size: 1rem;
+}
+
+.words-edit-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding-bottom: 0.4rem;
+}
+
+.words-edit-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.words-edit-field input {
+  min-height: var(--tap-target);
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.words-edit-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.words-edit-save,
+.words-edit-cancel {
+  flex: 1 1 0;
+  min-height: var(--tap-target);
+  border: 1px solid var(--border);
+  border-radius: 0.55rem;
+  background: var(--surface);
+  color: var(--fg);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.words-edit-save {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  color: var(--accent);
+}
+
+.words-edit-line {
+  min-height: 1rem;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.words-edit-line[data-tone='error'] {
+  color: var(--error-fg);
+}
+
+.words-edit-save:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* The one bulk write in the app: a glossary chapter's terms become cards. */
+.glossary-add {
+  display: block;
+  width: 100%;
+  min-height: var(--tap-target);
+  margin: 1.25rem 0 0;
+  border: 1px solid var(--accent);
+  border-radius: 0.6rem;
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  color: var(--accent);
+  font-family: var(--ui-font);
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.glossary-add:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
 .words-detail-label {
   margin: 0 0 0.25rem;
   color: var(--muted);

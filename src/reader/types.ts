@@ -23,7 +23,12 @@ export interface Pair {
 }
 
 export type Block =
-  | { type: 'pairs'; pairs: Pair[] }
+  | {
+      type: 'pairs';
+      pairs: Pair[];
+      /** `glossary` when the container was an edition glossary entry, not prose. */
+      kind?: 'glossary';
+    }
   | { type: 'image'; imageId: string; alt: string }
   | { type: 'text'; text: string; runs?: InlineRun[] };
 

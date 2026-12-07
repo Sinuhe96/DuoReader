@@ -318,3 +318,117 @@ export function makeWordBookZip(
 
   return bookArchive(title, chapter, lang);
 }
+
+/**
+ * A story chapter plus an edition glossary chapter built the way the builders
+ * emit it: `glossary-entry` paragraphs, one pair per term, in the spine.
+ */
+export function makeGlossaryChapterZip(): Uint8Array {
+  const story = `<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="de">
+  <head><title>Chapter 1</title></head>
+  <body><div class="chapter">
+    <div class="reader-pair" data-pair-id="s1" data-bid="b1">
+      <span class="reader-src" lang="de">Der Leser bleibt hier.</span>
+      <span class="reader-tgt" lang="en">The reader stays here.</span>
+    </div>
+  </div></body>
+</html>`;
+  const glossary = `<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="de">
+  <head><title>Vocabulary</title></head>
+  <body>
+    <p class="title-pair"><span class="reader-pair" data-pair-id="g0" data-bid="b0"><span class="reader-src" lang="de">Wortschatz</span><span class="reader-tgt" lang="en">Vocabulary</span></span></p>
+    <p class="glossary-entry"><span class="reader-pair" data-pair-id="g1" data-bid="b1"><span class="reader-src" lang="de">bleiben</span><span class="reader-tgt" lang="en">to stay</span></span></p>
+    <p class="glossary-entry"><span class="reader-pair" data-pair-id="g2" data-bid="b2"><span class="reader-src" lang="de">der Leser</span><span class="reader-tgt" lang="en">the reader</span></span></p>
+  </body>
+</html>`;
+  return zipSync({
+    mimetype: strToU8('application/epub+zip'),
+    'META-INF/container.xml': strToU8(`<?xml version="1.0"?>
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+  <rootfiles>
+    <rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/>
+  </rootfiles>
+</container>`),
+    'OEBPS/content.opf': strToU8(`<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="2.0" unique-identifier="book-id">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <dc:identifier id="book-id">urn:duoreader:glossary-chapter</dc:identifier>
+    <dc:title>Glossarbuch</dc:title>
+    <dc:creator>Test Author</dc:creator>
+    <dc:language>de</dc:language>
+  </metadata>
+  <manifest>
+    <item id="ncx" href="content.ncx" media-type="application/x-dtbncx+xml"/>
+    <item id="chapter-1" href="c1.xhtml" media-type="application/xhtml+xml"/>
+    <item id="glossary" href="g.xhtml" media-type="application/xhtml+xml"/>
+  </manifest>
+  <spine toc="ncx">
+    <itemref idref="chapter-1"/>
+    <itemref idref="glossary"/>
+  </spine>
+</package>`),
+    'OEBPS/content.ncx': strToU8(`<?xml version="1.0" encoding="utf-8"?>
+<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1">
+  <head><meta name="dtb:uid" content="urn:duoreader:glossary-chapter"/></head>
+  <docTitle><text>Glossarbuch</text></docTitle>
+  <navMap>
+    <navPoint id="nav1" playOrder="1"><navLabel><text>Chapter 1</text></navLabel><content src="c1.xhtml"/></navPoint>
+    <navPoint id="nav2" playOrder="2"><navLabel><text>Wortschatz · Vocabulary</text></navLabel><content src="g.xhtml"/></navPoint>
+  </navMap>
+</ncx>`),
+    'OEBPS/c1.xhtml': strToU8(story),
+    'OEBPS/g.xhtml': strToU8(glossary),
+  });
+}
+
+/** Two editions of the same pair, so a deck spans two books. */
+export function makeWordBookZip2(
+  title: string,
+  lang: string,
+  pairs: [string, string][],
+  identifier: string,
+): Uint8Array {
+  const escape = (text: string): string =>
+    text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const markup = pairs
+    .map(
+      ([source, target], index) => `
+      <div class="reader-pair" data-pair-id="p${index + 1}" data-bid="b${index + 1}">
+        <span class="reader-src" lang="${lang}">${escape(source)}</span>
+        <span class="reader-tgt" lang="en">${escape(target)}</span>
+      </div>`,
+    )
+    .join('');
+  const chapter = `<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="${lang}">
+  <head><title>Chapter 1</title></head>
+  <body><div class="chapter">${markup}</div></body>
+</html>`;
+  return zipSync({
+    mimetype: strToU8('application/epub+zip'),
+    'META-INF/container.xml': strToU8(`<?xml version="1.0"?>
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+  <rootfiles>
+    <rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/>
+  </rootfiles>
+</container>`),
+    'OEBPS/content.opf': strToU8(`<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="2.0" unique-identifier="book-id">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <dc:identifier id="book-id">${identifier}</dc:identifier>
+    <dc:title>${title}</dc:title>
+    <dc:creator>Test Author</dc:creator>
+    <dc:language>${lang}</dc:language>
+  </metadata>
+  <manifest>
+    <item id="chapter-1" href="c1.xhtml" media-type="application/xhtml+xml"/>
+  </manifest>
+  <spine>
+    <itemref idref="chapter-1"/>
+  </spine>
+</package>`),
+    'OEBPS/c1.xhtml': strToU8(chapter),
+  });
+}

@@ -32,7 +32,7 @@ compact. Add new documents to the table above.
 | `src/reader/paragraph.ts` | `blockParagraph(block)` — `InlineRun[]` for source (offset gaps) and target (single-space join), plus `ranges` mapping each pair to DOM text offsets; `paragraphIpaPinyin(block)` for a block's one-line IPA/pinyin; `ipaPinyinLang(sourceLang)` for its BCP 47 tag; render-time only |
 | `src/reader/marks.ts` | `markTextRange(line, start, end, className)` — splits text nodes and wraps a range in `<mark>`; skips `.ipa-pinyin`; returns the marks so a word can carry its annotation id; never `innerHTML` |
 | `src/reader/words.ts` | `wordAt(text, offset, lang)` (`Intl.Segmenter`), `adjacentWords`/`extendWordRange` for phrase ranges, `pairTextMap` (pair string ↔ DOM runs, breaks included), `glossAt` (overlap then exact term) and `glossSpanAt` (longest covering gloss), `countWords`; pure, unit-tested |
-| `src/reader/vocabulary.ts` | Words screen logic: `groupVocabulary` (one group per language pair, largest first, newest-first rows), `filterVocabulary`, `statusCounts`, `READER_STATUSES` (the three the reader sets), `vocabularyKey`/`findDuplicateVocabulary`/`mergeVocabularyEntry` (one card per headword and POS per deck), `languageName`/`pairTitle`, `vocabularyCsv` (Anki field order), `vocabularyFileName`; pure, unit-tested |
+| `src/reader/vocabulary.ts` | Words screen logic: `groupVocabulary` (one group per language pair, largest first, newest-first rows), `filterVocabulary`/`statusCounts`/`deckBooks` (search, status, and the per-book narrowing), `READER_STATUSES` (the three the reader sets), `vocabularyKey`/`findDuplicateVocabulary`/`mergeVocabularyEntry` (one card per headword and POS per deck), `planGlossaryBatch` (what an `Add N to Words` tap would write), `languageName`/`pairTitle`, `vocabularyCsv` (Anki field order), `vocabularyFileName`; pure, unit-tested |
 | `src/reader/position.ts` | `textPairId`, `firstPairId` (pairs first, then a plain chapter's first text block), `chapterForPair` (pair id → owning chapter, text passages included), `progressAt` — pair-based progress |
 | `src/reader/share.ts` | `chapterText(chapter, 'source' \| 'target')` — one chapter as plain text for another app: one paragraph per block, one language per share, translation skips untranslated pairs, IPA excluded; pure, unit-tested |
 | `src/reader/settings.ts` | Defaults, normalization, themes, `DISPLAY_MODES`, `LANGUAGE_MODES`, `LANGUAGE_ORDERS`, `IPA_PINYIN_MODES`, `resolveTheme`, `THEME_COLORS`, `THEME_HINT_KEY` |
@@ -389,12 +389,25 @@ the gate. CI checks out full history because the build number is the commit coun
    helpers live in `tools/lib/cli.ts`; import them instead of slicing `argv` in
    a new entry point.
 
-## 7. Current state (2026-12-07)
+## 7. Current state (2026-12-08)
 
-- Version 0.26.0; display modes, inline runs, the three language modes,
+- Version 0.27.0; display modes, inline runs, the three language modes,
   language order, IPA/pinyin, reading time, chapter sharing, and the L0–L2 Words
   screen and word card are in the app code; latest pushes may be ahead of the
   deployed build shown in the Library tag.
+- 0.27.0 finishes L2. Three additions, all on existing stores (no DB bump):
+  the word card's `Edit base form and gloss` disclosure writes `term`/`lemma`/
+  `pos`/`entry` with `'user'` provenance and refuses a base form that would
+  collide with another card's `vocabularyKey` in the deck by naming it; the
+  pair list gains a book chip row only when the deck spans two or more books,
+  and export follows that narrowing; and a glossary chapter renders
+  `Add N to Words` above `End of chapter`, fed by blocks the parser marks
+  `kind: 'glossary'` from a `glossary-entry` container class, deduped against
+  the deck before the tap and written in one transaction
+  (`saveVocabularyEntries`). Promoted cards are `new` with `glossSource: 'book'`.
+  `tests/vocabulary.test.ts` covers the book narrowing and the batch plan,
+  `tests/parse.test.ts` the glossary marking, `tests/storage.test.ts` the bulk
+  write, and `words.spec.ts` all three surfaces in Chromium and WebKit.
 - 0.26.0 gives the word card its first write besides Export. A `Status` row of
   three `words-chip` buttons (`New`/`Learning`/`Known`) saves through
   `saveVocabularyStatus` and keeps the record's `exportedAt`; `Exported` is

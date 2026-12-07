@@ -1,15 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import type { VocabularyEntry } from '../src/reader/types';
 import {
+  deckBooks,
   findDuplicateVocabulary,
   filterVocabulary,
   groupVocabulary,
   mergeVocabularyEntry,
   pairTitle,
+  planGlossaryBatch,
   statusCounts,
   vocabularyCsv,
   vocabularyFileName,
   vocabularyKey,
+  type GlossaryCandidate,
 } from '../src/reader/vocabulary';
 
 function entry(overrides: Partial<VocabularyEntry> = {}): VocabularyEntry {
@@ -217,6 +220,96 @@ describe('one card per headword in a deck', () => {
         entry({ id: 'w2', entry: 'house', glossSource: 'book', lemma: 'Häuser' }),
       ),
     ).toMatchObject({ entry: 'a building', glossSource: 'user', lemma: 'Haus' });
+  });
+});
+
+describe('book filter', () => {
+  it('narrows a deck to one edition and counts what is left', () => {
+    const entries = [
+      entry(),
+      entry({ id: 'w2', bookId: 'book-de', term: 'Möwe' }),
+      entry({ id: 'w3', bookId: 'book-other', bookTitle: 'Ein anderes Buch', term: 'Hund' }),
+    ];
+
+    expect(
+      filterVocabulary(entries, '', 'all', 'book-other').map((row) => row.id),
+    ).toEqual(['w3']);
+    expect(filterVocabulary(entries, '', 'all', 'book-de')).toHaveLength(2);
+    expect(filterVocabulary(entries, '', 'all', 'all')).toHaveLength(3);
+    expect(filterVocabulary(entries, 'mö', 'all', 'book-other')).toEqual([]);
+    expect(statusCounts(entries, '', 'book-other')).toMatchObject({ all: 1, new: 1 });
+    // The book and the status narrow together.
+    expect(
+      filterVocabulary(
+        [entry({ id: 'a', bookId: 'x' }), entry({ id: 'b', bookId: 'x', status: 'known' })],
+        '',
+        'known',
+        'x',
+      ).map((row) => row.id),
+    ).toEqual(['b']);
+  });
+
+  it('lists the deck’s books only when there is a choice to make', () => {
+    expect(deckBooks([entry(), entry({ id: 'w2', pairId: 'p2' })])).toEqual([]);
+    expect(
+      deckBooks([
+        entry(),
+        entry({ id: 'w2', pairId: 'p2' }),
+        entry({ id: 'w3', bookId: 'book-other', bookTitle: 'Ein anderes Buch' }),
+      ]),
+    ).toEqual([
+      { id: 'book-de', title: 'Das Haus am Meer', count: 2 },
+      { id: 'book-other', title: 'Ein anderes Buch', count: 1 },
+    ]);
+  });
+});
+
+describe('glossary batch', () => {
+  const candidate = (term: string, overrides: Partial<GlossaryCandidate> = {}): GlossaryCandidate => ({
+    pairId: `g-${term}`,
+    side: 'source',
+    start: 0,
+    end: term.length,
+    term,
+    surface: term,
+    context: term,
+    translation: `gloss of ${term}`,
+    entry: `gloss of ${term}`,
+    ...overrides,
+  });
+
+  it('skips headwords the deck already holds and repeats inside the glossary', () => {
+    const deck = [
+      entry({ term: 'bleiben' }),
+      // A POS-bearing card does not claim a batch headword.
+      entry({ id: 'w2', term: 'Haus', pos: 'noun' }),
+      entry({ id: 'w3', term: 'Gift', side: 'target' }),
+    ];
+    const { add, skipped } = planGlossaryBatch(
+      [
+        candidate('bleiben'),
+        candidate('der Leser'),
+        candidate('der Leser', { pairId: 'g-2' }),
+        candidate('Haus'),
+        candidate('Gift'),
+      ],
+      deck,
+      'de',
+      'en',
+    );
+
+    expect(add.map((row) => row.term)).toEqual(['der Leser', 'Haus', 'Gift']);
+    expect(skipped).toBe(2);
+  });
+
+  it('never merges across a language pair', () => {
+    const { add } = planGlossaryBatch(
+      [candidate('Haus')],
+      [entry({ term: 'Haus', sourceLang: 'vi', targetLang: 'en' })],
+      'de',
+      'en',
+    );
+    expect(add).toHaveLength(1);
   });
 });
 

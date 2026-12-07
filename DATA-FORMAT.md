@@ -220,6 +220,16 @@ overlapping range on the same pair and side first, then an exact
 case-insensitive `term`; promotion happens only through the reader's explicit
 Save.
 
+**A glossary chapter is marked by its container class.** The builders emit key
+vocabulary as a chapter of `p.glossary-entry` paragraphs, one pair per term
+(`tools/bepub/build.ts`, `tools/text/bind.ts`). The parser keeps that fact on
+the block — `Block = { type: 'pairs', kind: 'glossary' }` — because the reading
+screen offers one explicit `Add N to Words` above `End of chapter` and nothing
+else in a book should ever suggest a bulk write. A container that does not
+carry the class is ordinary prose whatever its heading says, so an edition
+cannot be made to promote words by a title alone. The pairs themselves parse
+exactly like any other: they are readable, tappable, and position-tracked.
+
 ## 5. Derived artifacts
 
 ### `bilingual-sentence.epub`

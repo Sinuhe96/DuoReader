@@ -718,3 +718,66 @@ describe('edition glossary', () => {
     expect(book.warnings.join(' ')).not.toMatch(/gloss/i);
   });
 });
+
+describe('glossary chapter', () => {
+  const archive = (): Uint8Array =>
+    zipSync({
+      mimetype: strToU8('application/epub+zip'),
+      'META-INF/container.xml': strToU8(`<?xml version="1.0"?>
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+  <rootfiles>
+    <rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/>
+  </rootfiles>
+</container>`),
+      'OEBPS/content.opf': strToU8(`<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="2.0" unique-identifier="book-id">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <dc:identifier id="book-id">urn:duoreader:glossary-chapter</dc:identifier>
+    <dc:title>Glossarbuch</dc:title>
+    <dc:language>de</dc:language>
+  </metadata>
+  <manifest>
+    <item id="chapter-1" href="c1.xhtml" media-type="application/xhtml+xml"/>
+    <item id="glossary" href="g.xhtml" media-type="application/xhtml+xml"/>
+  </manifest>
+  <spine>
+    <itemref idref="chapter-1"/>
+    <itemref idref="glossary"/>
+  </spine>
+</package>`),
+      'OEBPS/c1.xhtml': strToU8(`<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="de">
+  <head><title>One</title></head>
+  <body><div class="chapter">
+    <div class="reader-pair" data-pair-id="s1" data-bid="b1">
+      <span class="reader-src" lang="de">Der Leser bleibt hier.</span>
+      <span class="reader-tgt" lang="en">The reader stays here.</span>
+    </div>
+  </div></body>
+</html>`),
+      'OEBPS/g.xhtml': strToU8(`<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="de">
+  <head><title>Vocabulary</title></head>
+  <body>
+    <p class="glossary-entry"><span class="reader-pair" data-pair-id="g1" data-bid="b1"><span class="reader-src" lang="de">bleiben</span><span class="reader-tgt" lang="en">to stay</span></span></p>
+    <p class="story-p"><span class="reader-pair" data-pair-id="g2" data-bid="b1"><span class="reader-src" lang="de">Satz.</span><span class="reader-tgt" lang="en">Sentence.</span></span></p>
+  </body>
+</html>`),
+    });
+
+  it('marks only glossary-entry containers as vocabulary', () => {
+    const book = parseBePubZip(archive(), 'glossary-chapter.zip');
+    const pairs = book.chapters[1].blocks.filter((block) => block.type === 'pairs');
+    expect(pairs.map((block) => (block.type === 'pairs' ? block.kind : undefined))).toEqual([
+      'glossary',
+      undefined,
+    ]);
+    // It is still a normal chapter: reading and pair lookup are unchanged.
+    expect(book.chapters[1].pairCount).toBe(2);
+    expect(book.stats.pairs).toBe(3);
+    // Prose in the same file stays unmarked, so no chapter offers a batch by
+    // accident — only containers the producer labelled.
+    const story = book.chapters[0].blocks[0];
+    expect(story.type === 'pairs' ? story.kind : 'not-pairs').toBeUndefined();
+  });
+});

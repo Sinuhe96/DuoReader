@@ -67,19 +67,25 @@ export function groupVocabulary(entries: VocabularyEntry[]): LanguageGroup[] {
     );
 }
 
+/** A book narrowed to one edition; `'all'` keeps every book in the deck. */
+export type BookFilter = 'all' | string;
+
 /**
  * Search matches the headword, the inflected form, the gloss, and the book,
  * so `house` finds `Haus` even when the gloss came from the edition. Case is
  * folded; diacritics are not, because a Vietnamese reader looking for `mèo`
- * does not mean `meo`.
+ * does not mean `meo`. `book` narrows the deck to one edition: a pair can hold
+ * two editions of the same work, and only one of them is the one being read.
  */
 export function filterVocabulary(
   entries: VocabularyEntry[],
   query: string,
   status: StatusFilter,
+  book: BookFilter = 'all',
 ): VocabularyEntry[] {
   const needle = query.trim().toLocaleLowerCase();
   return entries.filter((entry) => {
+    if (book !== 'all' && entry.bookId !== book) return false;
     if (status !== 'all' && entry.status !== status) return false;
     if (needle.length === 0) return true;
     return [entry.term, entry.surface, entry.entry, entry.bookTitle].some((value) =>
@@ -88,10 +94,11 @@ export function filterVocabulary(
   });
 }
 
-/** Counts for the status chips, over the group as narrowed by the search. */
+/** Counts for the status chips, over the group as narrowed by the search and the book. */
 export function statusCounts(
   entries: VocabularyEntry[],
   query: string,
+  book: BookFilter = 'all',
 ): Record<StatusFilter, number> {
   const counts: Record<StatusFilter, number> = {
     all: 0,
@@ -100,11 +107,29 @@ export function statusCounts(
     exported: 0,
     known: 0,
   };
-  for (const entry of filterVocabulary(entries, query, 'all')) {
+  for (const entry of filterVocabulary(entries, query, 'all', book)) {
     counts.all += 1;
     counts[entry.status] += 1;
   }
   return counts;
+}
+
+/**
+ * The books a deck holds words from, largest first, and only when there is more
+ * than one: a single-book deck has nothing to filter, so the sheet stays short.
+ * A book id is the deck's own scope, so two editions of one title never merge.
+ */
+export function deckBooks(entries: VocabularyEntry[]): { id: string; title: string; count: number }[] {
+  const books = new Map<string, { id: string; title: string; count: number }>();
+  for (const entry of entries) {
+    const book = books.get(entry.bookId);
+    if (book) book.count += 1;
+    else books.set(entry.bookId, { id: entry.bookId, title: entry.bookTitle, count: 1 });
+  }
+  if (books.size < 2) return [];
+  return [...books.values()].sort(
+    (left, right) => right.count - left.count || left.title.localeCompare(right.title),
+  );
 }
 
 /** The statuses the reader sets by hand; `exported` is the export's own mark. */
@@ -182,6 +207,59 @@ export function mergeVocabularyEntry(
   }
   if (!merged.pos && candidate.pos) merged.pos = candidate.pos;
   return merged;
+}
+
+/** One glossary term about to become a card, straight off the edition's chapter. */
+export interface GlossaryCandidate {
+  pairId: string;
+  side: 'source' | 'target';
+  start: number;
+  end: number;
+  term: string;
+  surface: string;
+  context: string;
+  translation: string;
+  entry: string;
+  glossId?: string;
+}
+
+/**
+ * What an `Add N to Words` batch would write, decided before anything is
+ * written. A term the deck already holds — same folded headword and side, in
+ * this book or another edition of the pair — is skipped, and so is a second
+ * occurrence of a term inside the same glossary. The count the button shows is
+ * the number of cards that will actually appear, never the entry count.
+ *
+ * A batch has no part of speech: an edition glossary is a word list, and its
+ * term is the headword the reader would have typed by hand, which is why only
+ * a saved card with no `pos` can match it.
+ */
+export function planGlossaryBatch(
+  candidates: GlossaryCandidate[],
+  deck: VocabularyEntry[],
+  sourceLang: string,
+  targetLang: string,
+): { add: GlossaryCandidate[]; skipped: number } {
+  const seen = new Set(
+    deck
+      .filter((entry) => !entry.pos)
+      .map(
+        (entry) =>
+          `${entry.sourceLang}\u0000${entry.targetLang}\u0000${entry.side}\u0000${entry.term.toLocaleLowerCase()}`,
+      ),
+  );
+  const add: GlossaryCandidate[] = [];
+  let skipped = 0;
+  for (const candidate of candidates) {
+    const key = `${sourceLang}\u0000${targetLang}\u0000${candidate.side}\u0000${candidate.term.toLocaleLowerCase()}`;
+    if (seen.has(key)) {
+      skipped += 1;
+      continue;
+    }
+    seen.add(key);
+    add.push(candidate);
+  }
+  return { add, skipped };
 }
 
 /** Human names for the pair card: `de` → `German`, `und` → `Unknown`. */

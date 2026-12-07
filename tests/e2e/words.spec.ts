@@ -1,7 +1,11 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
-import { makeWordBookZip } from './book-fixture';
+import {
+  makeGlossaryChapterZip,
+  makeWordBookZip,
+  makeWordBookZip2,
+} from './book-fixture';
 
 /** Click the middle of a visible word, so the app's caret resolves it. */
 async function tapText(page: Page, selector: string, needle: string): Promise<void> {
@@ -348,4 +352,193 @@ test('a word’s status is the reader’s, and it survives a reload', async ({
   // A status is not an export: the deck still has never been exported.
   await page.locator('.words-open').filter({ hasText: 'Haus' }).click();
   await expect(page.locator('.words-status-line')).toHaveText('');
+});
+
+test('a word card edits its base form, part of speech, and gloss', async ({
+  page,
+}, testInfo) => {
+  const fixture = testInfo.outputPath('words-edit.epub');
+  await mkdir(dirname(fixture), { recursive: true });
+  await writeFile(
+    fixture,
+    makeWordBookZip('Editbuch', 'de', [['Das Haus ist alt.', 'The house is old.']]),
+  );
+  await importBook(page, fixture);
+  await saveWord(page, '.pair[data-pair-id="p1"] .src', 'Haus');
+
+  await openWords(page);
+  const sheet = page.locator('.words-dialog');
+  await sheet.locator('.words-pair').filter({ hasText: 'German → English' }).click();
+  await sheet.locator('.words-open').click();
+
+  const toggle = sheet.getByRole('button', { name: /Edit base form and gloss/ });
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  const toggleHeight = await toggle.evaluate((el) => el.getBoundingClientRect().height);
+  expect(toggleHeight).toBeGreaterThanOrEqual(43.5);
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+
+  const base = sheet.getByLabel('Base form');
+  const pos = sheet.getByLabel('Part of speech');
+  const gloss = sheet.getByLabel('Gloss');
+  await expect(base).toHaveValue('Haus');
+  await base.fill('Haustür');
+  await pos.fill('noun');
+  await gloss.fill('front door');
+  for (const field of [base, pos, gloss]) {
+    const height = await field.evaluate((el) => el.getBoundingClientRect().height);
+    expect(height).toBeGreaterThanOrEqual(43.5);
+  }
+  await sheet.getByRole('button', { name: 'Save changes' }).click();
+
+  // The card re-renders on the saved record.
+  await expect(sheet.getByRole('heading', { name: 'Haustür' })).toBeVisible();
+  await expect(sheet.locator('.words-detail-line').last()).toHaveText('front door');
+
+  // Back shows the new headword, and it survives a reload.
+  await sheet.getByRole('button', { name: /German → English/ }).click();
+  await expect(sheet.locator('.words-row')).toContainText('Haustür');
+  await expect(sheet.locator('.words-row')).toContainText('front door');
+  await sheet.getByRole('button', { name: 'Done', exact: true }).click();
+  await page.reload();
+  await page.getByRole('button', { name: 'Words' }).click();
+  await page.locator('.words-pair').filter({ hasText: 'German → English' }).click();
+  await expect(page.locator('.words-row')).toContainText('Haustür');
+});
+
+test('an edited base form may not collide with another card in the deck', async ({
+  page,
+}, testInfo) => {
+  const fixture = testInfo.outputPath('words-edit-collision.epub');
+  await mkdir(dirname(fixture), { recursive: true });
+  await writeFile(
+    fixture,
+    makeWordBookZip('Kollisionsbuch', 'de', [
+      ['Das Haus ist alt.', 'The house is old.'],
+      ['Der Hund bellt laut.', 'The dog barks loudly.'],
+    ]),
+  );
+  await importBook(page, fixture);
+  await saveWord(page, '.pair[data-pair-id="p1"] .src', 'Haus');
+  await saveWord(page, '.pair[data-pair-id="p2"] .src', 'Hund');
+
+  await openWords(page);
+  const sheet = page.locator('.words-dialog');
+  await sheet.locator('.words-pair').filter({ hasText: 'German → English' }).click();
+  await sheet.getByRole('searchbox', { name: 'Search saved words' }).fill('hund');
+  await sheet.locator('.words-open').click();
+  await sheet.getByRole('button', { name: /Edit base form and gloss/ }).click();
+  await sheet.getByLabel('Base form').fill('Haus');
+  await sheet.getByRole('button', { name: 'Save changes' }).click();
+
+  await expect(sheet.locator('.words-edit-line')).toHaveText(
+    '“Haus” is already a card in this deck.',
+  );
+  // Nothing was written: the card is still `Hund`.
+  await sheet.getByRole('button', { name: 'Cancel' }).click();
+  await expect(sheet.getByRole('heading', { name: 'Hund' })).toBeVisible();
+});
+
+test('a deck spanning two books filters by book', async ({ page }, testInfo) => {
+  const first = testInfo.outputPath('books-a.epub');
+  const second = testInfo.outputPath('books-b.epub');
+  await mkdir(dirname(first), { recursive: true });
+  await writeFile(
+    first,
+    makeWordBookZip2('Erstes Buch', 'de', [['Das Haus ist alt.', 'The house is old.']], 'urn:a'),
+  );
+  await writeFile(
+    second,
+    makeWordBookZip2('Zweites Buch', 'de', [['Der Hund bellt.', 'The dog barks.']], 'urn:b'),
+  );
+
+  await importBook(page, first);
+  await saveWord(page, '.pair[data-pair-id="p1"] .src', 'Haus');
+  await page.getByRole('button', { name: 'Library' }).click();
+  await page.locator('input[type="file"]').setInputFiles(second);
+  await expect(page.locator('.pair[data-pair-id="p1"]')).toBeVisible();
+  await saveWord(page, '.pair[data-pair-id="p1"] .src', 'Hund');
+
+  await openWords(page);
+  const sheet = page.locator('.words-dialog');
+  await sheet.locator('.words-pair').filter({ hasText: 'German → English' }).click();
+  await expect(sheet.locator('.words-row')).toHaveCount(2);
+
+  const books = sheet.locator('.words-books');
+  await expect(books.getByRole('button', { name: /All books/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await books.getByRole('button', { name: /Zweites Buch/ }).click();
+  await expect(sheet.locator('.words-row')).toHaveCount(1);
+  await expect(sheet.locator('.words-row')).toContainText('Hund');
+  await expect(sheet.locator('.words-lead')).toContainText('Zweites Buch');
+  await expect(sheet.getByRole('button', { name: 'All 1' })).toBeVisible();
+
+  // Export carries the book filter: one row, and the other book's word stays out.
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    sheet.getByRole('button', { name: 'Export 1 word as CSV' }).click(),
+  ]);
+  const csv = await readFile(await download.path(), 'utf8');
+  expect(csv).toContain('Hund');
+  expect(csv).not.toContain('Haus');
+
+  // The filter is sheet state, not stored: a reload opens on All books.
+  await sheet.getByRole('button', { name: /All books/ }).click();
+  await expect(sheet.locator('.words-row')).toHaveCount(2);
+  await page.reload();
+  await page.getByRole('button', { name: 'Words' }).click();
+  await page.locator('.words-pair').filter({ hasText: 'German → English' }).click();
+  await expect(sheet.locator('.words-books')).toHaveCount(1);
+  await expect(
+    sheet.locator('.words-books').getByRole('button', { name: /All books/ }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await expect(sheet.locator('.words-row')).toHaveCount(2);
+});
+
+test('a glossary chapter adds its terms to Words once', async ({ page }, testInfo) => {
+  const fixture = testInfo.outputPath('glossary-chapter.epub');
+  await mkdir(dirname(fixture), { recursive: true });
+  await writeFile(fixture, makeGlossaryChapterZip());
+
+  await page.goto('./');
+  await page.locator('input[type="file"]').setInputFiles(fixture);
+  await expect(page.locator('.pair[data-pair-id="s1"]')).toBeVisible();
+
+  const add = page.getByRole('button', { name: 'Add 2 to Words' });
+  // Prose chapters never offer the batch.
+  await expect(add).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Chapter list' }).click();
+  await page.locator('.chapters-dialog').getByRole('button', { name: /Wortschatz/ }).click();
+  await expect(page.locator('.glossary-add')).toHaveText('Add 2 to Words');
+  const height = await page
+    .locator('.glossary-add')
+    .evaluate((el) => el.getBoundingClientRect().height);
+  expect(height).toBeGreaterThanOrEqual(43.5);
+
+  await page.locator('.glossary-add').click();
+  await expect(page.locator('.glossary-add')).toHaveText('Added 2 words ✓');
+
+  await page.getByRole('button', { name: 'Library' }).click();
+  await page.getByRole('button', { name: 'Words' }).click();
+  const sheet = page.locator('.words-dialog');
+  await sheet.locator('.words-pair').filter({ hasText: 'German → English' }).click();
+  await expect(sheet.locator('.words-row')).toHaveCount(2);
+  await expect(sheet.locator('.words-row').first()).toContainText('der Leser');
+  // A promoted card is the reader's: it starts `New`, not `Exported`.
+  await expect(sheet.locator('.words-mark[data-status="new"]')).toHaveCount(2);
+
+  // A second tap skips everything already saved instead of duplicating it.
+  await sheet.getByRole('button', { name: 'Done', exact: true }).click();
+  await page.locator('.book-card').getByRole('button', { name: 'Read' }).click();
+  // Resume returns to the chapter the reader left, which is the glossary.
+  await expect(page.locator('.glossary-add')).toHaveText('Add 2 to Words');
+  await page.locator('.glossary-add').click();
+  await expect(page.locator('.glossary-add')).toHaveText('All in Words already');
+  await page.getByRole('button', { name: 'Library' }).click();
+  await page.getByRole('button', { name: 'Words' }).click();
+  await page.locator('.words-pair').filter({ hasText: 'German → English' }).click();
+  await expect(page.locator('.words-row')).toHaveCount(2);
 });
