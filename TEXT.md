@@ -9,7 +9,8 @@ punctuation. The translator never sees a tag; the tags are not lost either.
 
 ```
 npm run text -- extract "<epub>" "<chapter title>" out/text/<case> --target de
-npm run text -- apply   out/text/<case> rows.jsonl --target de
+npm run text -- apply   out/text/<case> [rows.jsonl] --target de
+npm run text -- apply   out/text/<case> --target de
 ```
 
 Contract for the archive the reader consumes: `DATA-FORMAT.md`. Alignment of two
@@ -204,10 +205,10 @@ npm run text -- extract "…" "The Little Red Hen" out/text/little-red-hen \
   --target de --refrains out/text/little-red-hen/refrains.jsonl
 
 # translated rows in, chapter.xhtml + apply-report.md out
-npm run text -- apply out/text/little-red-hen rows.jsonl --target de
+npm run text -- apply out/text/little-red-hen --target de
 
 # translated rows in, importable BePub ZIP out (default out/books/<doc>-<lang>.zip)
-npm run text -- build out/text/little-red-hen rows.jsonl --target de \
+npm run text -- build out/text/little-red-hen --target de \
   --title "Die kleine rote Henne" --author "Fable Cottage" \
   --out out/books/little-red-hen-en-de.zip
 ```
@@ -220,6 +221,15 @@ given), and two channels with their source side prefilled:
 translator's). `apply` accepts the jsonl a translator returns, or
 `{ "<id>": { "<lang>": "…" } }`, validates it, and writes `chapter.xhtml`.
 `build` accepts the same input and emits the archive.
+
+The rows path is optional: it defaults to `rows.jsonl` beside `skeleton.json`,
+and a bare name is resolved in that case directory, so `apply <case>` works.
+The rows file may be passed alone (its directory is then the case). One paste
+may hold every returned file: a line that is exactly `rows.jsonl`,
+`vocabulary.jsonl`, or `refrains.jsonl` starts that section, and text before
+the first header is the rows. A glossary or refrain file with content beside
+the skeleton wins over a pasted section; the paste is used while those
+`extract` seeds are still empty.
 
 `apply` and `build` refuse to write when the rows have **errors**: a row id that
 is not in the skeleton, duplicated ids, markup in a translation, a newline

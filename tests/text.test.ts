@@ -1,3 +1,7 @@
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { extractSkeleton, pieces } from '../tools/text/extract';
@@ -508,5 +512,37 @@ describe('translator prompt', () => {
     expect(prompt).toContain('silently verify');
     expect(prompt.trimEnd().endsWith('Keep it short.')).toBe(true);
     expect(promptText(skeleton, 'de')).not.toContain('## Language brief');
+  });
+});
+
+describe('text CLI', () => {
+  it('applies a pasted return and finds rows beside the skeleton', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'duoreader-text-'));
+    try {
+      writeFileSync(join(dir, 'skeleton.json'), JSON.stringify(skeletonOf('<h1>Hello</h1><p>World.</p>')));
+      // One paste: an explicit rows header, then the glossary section. The
+      // rows argument is omitted, as `TEXT.md` shows, and `--target` must not
+      // be mistaken for a path.
+      writeFileSync(
+        join(dir, 'rows.jsonl'),
+        [
+          'rows.jsonl',
+          '{"id":0,"de":"Hallo"}',
+          '{"id":1,"de":"Welt."}',
+          'vocabulary.jsonl',
+          '{"source":"world","target":"Welt"}',
+        ].join('\n'),
+      );
+      execFileSync(process.execPath, ['tools/text/cli.ts', 'apply', dir, '--target', 'de'], {
+        cwd: process.cwd(),
+        stdio: 'pipe',
+      });
+      const xhtml = readFileSync(join(dir, 'chapter.xhtml'), 'utf8');
+      expect(xhtml).toContain('Hallo');
+      expect(xhtml).toContain('Welt.');
+      expect(readFileSync(join(dir, 'apply-report.md'), 'utf8')).toContain('world → Welt');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

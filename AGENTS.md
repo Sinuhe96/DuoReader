@@ -369,12 +369,23 @@ the gate. CI checks out full history because the build number is the commit coun
 8. Never add tests that only assert wiring, echoes, or source text. Test
    contracts: normalization, migration, position, parsing, export.
 
-## 7. Current state (2026-12-06)
+## 7. Current state (2026-12-07)
 
-- Version 0.25.1; display modes, inline runs, the three language modes,
+- Version 0.25.2; display modes, inline runs, the three language modes,
   language order, IPA/pinyin, reading time, chapter sharing, and the L0–L2 Words
   screen and word card are in the app code; latest pushes may be ahead of the
   deployed build shown in the Library tag.
+- 0.25.2 makes `npm run text` parse options as options. `apply <case>
+  --target de` no longer opens a file named `--target`; the rows path defaults
+  to `<case>/rows.jsonl`, a bare name resolves inside the case, and the rows
+  path alone is accepted. One paste may hold `rows.jsonl`,
+  `vocabulary.jsonl`, and `refrains.jsonl` sections marked by their filename;
+  a section fills the channel while `extract`'s empty file sits beside the
+  skeleton. The Bear and the Bee built from a combined paste as
+  `out/books/the-bear-and-the-bee-de.zip` (`book-78ee82365431`, 62 translated
+  units, 12 glossary terms, 8 images), parsed back as two chapters with 75
+  pairs; one warning, the source's `especially` emphasis, which has no target
+  quotation to land on. `text.test.ts` spawns the CLI for the no-rows case.
 - 0.25.1 fixes the document language a page reader picks its voice from. The
   shell shipped `<html lang="en">` and never changed it, so iOS `Speak Screen`
   and Safari `Read Aloud` read a Vietnamese or German chapter in an English
