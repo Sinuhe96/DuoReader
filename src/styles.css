@@ -1637,6 +1637,20 @@ figure img {
   line-height: 1.4;
 }
 
+/* One page of rows is in the DOM at a time; this asks for the next. */
+.words-more {
+  width: 100%;
+  min-height: var(--tap-target);
+  margin-top: 0.4rem;
+  border: 1px dashed var(--border);
+  border-radius: 0.55rem;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
 .words-foot {
   flex: none;
   padding-top: 0.85rem;

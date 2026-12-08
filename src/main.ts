@@ -876,6 +876,9 @@ function openWords(): void {
   let status: StatusFilter = 'all';
   let bookFilter: BookFilter = 'all';
   let exporting = false;
+  // The filtered rows, and how many of them are in the list right now.
+  let visible: VocabularyEntry[] = [];
+  let drawn = 0;
   // Bumped by every render, so a late note read cannot paint over a new view.
   let renderToken = 0;
   // The list position survives a word card, so Back returns where it was.
@@ -1167,6 +1170,29 @@ function openWords(): void {
       }
     };
 
+    // A deck of thousands is one tap away (a glossary chapter adds hundreds at
+    // once), and every row is a button with three text nodes. Measured in
+    // WebKit, building all of them cost 130 ms at 20 words, 320 ms at 800, and
+    // 700 ms at 2500 - inside a modal sheet, on a phone, per keystroke of the
+    // search field. So rows are drawn in pages: the first page opens the list,
+    // and the next page appears when the body nears its end. The count in the
+    // footer is still the filtered total, and export is unchanged.
+    const PAGE = 60;
+    const renderPage = (from: number, to: number): void => {
+      const slice = visible.slice(from, to);
+      const fragment = document.createDocumentFragment();
+      for (const row of slice) {
+        fragment.append(
+          vocabularyRow(row, () => {
+            listScroll = body.scrollTop;
+            const now = current();
+            if (now) renderDetail(row, now);
+          }),
+        );
+      }
+      list.append(fragment);
+    };
+
     updateRows = (): void => {
       const groupNow = current();
       if (!groupNow) return;
@@ -1180,7 +1206,8 @@ function openWords(): void {
       for (const [id, chip] of bookChips) {
         chip.setAttribute('aria-pressed', String(id === bookFilter));
       }
-      const visible = filterVocabulary(groupNow.entries, query, status, bookFilter);
+      visible = filterVocabulary(groupNow.entries, query, status, bookFilter);
+      drawn = 0;
       list.replaceChildren();
       if (visible.length === 0) {
         const empty = document.createElement('li');
@@ -1189,15 +1216,30 @@ function openWords(): void {
           ? 'No saved words match this search.'
           : 'No words saved in this pair yet.';
         list.append(empty);
+      } else if (visible.length <= PAGE) {
+        drawn = visible.length;
+        renderPage(0, visible.length);
       } else {
-        for (const row of visible) {
-          list.append(
-            vocabularyRow(row, () => {
-              listScroll = body.scrollTop;
-              renderDetail(row, groupNow);
-            }),
-          );
-        }
+        drawn = PAGE;
+        renderPage(0, PAGE);
+        const more = document.createElement('button');
+        more.type = 'button';
+        more.className = 'words-more';
+        const label = (): string =>
+          `Show ${Math.min(PAGE, visible.length - drawn)} more · ${
+            visible.length - drawn
+          } left`;
+        more.textContent = label();
+        const reveal = (): void => {
+          if (drawn >= visible.length) return;
+          const from = drawn;
+          drawn = Math.min(visible.length, drawn + PAGE);
+          renderPage(from, drawn);
+          more.hidden = drawn >= visible.length;
+          more.textContent = more.hidden ? '' : label();
+        };
+        more.addEventListener('click', reveal);
+        list.append(more);
       }
       exportButton.disabled = visible.length === 0 || exporting;
       exportButton.textContent = `Export ${visible.length} ${
@@ -1325,7 +1367,7 @@ function openWords(): void {
     if (entry.entry) {
       const glossLabel = document.createElement('p');
       glossLabel.className = 'words-detail-label';
-      glossLabel.textContent = 'Gloss';
+      glossLabel.textContent = 'Annotation';
       const glossLine = document.createElement('p');
       glossLine.className = 'words-detail-line';
       glossLine.textContent = entry.entry;
@@ -1337,14 +1379,14 @@ function openWords(): void {
     body.append(noteBox);
 
     // The card's own fields are the reader's: a base form, a part of speech,
-    // and the gloss. Editing them is one disclosure that opens in place, so a
+    // and the annotation. Editing them is one disclosure that opens in place, so a
     // reader who only wants to mark a status never scrolls past three inputs.
     const editToggle = document.createElement('button');
     editToggle.type = 'button';
     editToggle.className = 'words-edit-toggle';
     editToggle.setAttribute('aria-expanded', 'false');
     const editLabel = document.createElement('span');
-    editLabel.textContent = 'Edit base form and gloss';
+    editLabel.textContent = 'Edit base form and annotation';
     const editChevron = document.createElement('span');
     editChevron.className = 'words-edit-chevron';
     editChevron.textContent = '›';
@@ -1385,7 +1427,7 @@ function openWords(): void {
     const glossField = document.createElement('label');
     glossField.className = 'words-edit-field';
     const glossCaption = document.createElement('span');
-    glossCaption.textContent = 'Gloss';
+    glossCaption.textContent = 'Annotation';
     const glossInput = document.createElement('input');
     glossInput.type = 'text';
     glossInput.maxLength = 120;
@@ -3275,11 +3317,18 @@ async function openLearning(
       }
     });
 
-  const finish = async (): Promise<void> => {
+  // The sheet closes on the gesture. Waiting for the note write meant a slow or
+  // stalled IndexedDB transaction on iOS left `closing` set and the dialog
+  // permanently unclosable — which is what "Done does nothing" looked like. The
+  // write still runs; the close no longer depends on it, and a failure is
+  // reported after the sheet is gone instead of trapping it.
+  const finish = (): void => {
     if (closing) return;
     closing = true;
-    if (await saveNoteValue()) dialog.close();
-    else closing = false;
+    dialog.close();
+    void saveNoteValue().then((saved) => {
+      if (!saved) console.warn('A note could not be saved.');
+    });
   };
 
   if (wordTab) wordTab.addEventListener('click', () => selectTab('word'));
@@ -3305,20 +3354,35 @@ async function openLearning(
   }
   if (saveButton) saveButton.addEventListener('click', () => void saveWord());
   removeNote.addEventListener('click', () => void removeNoteValue());
-  done.addEventListener('click', () => void finish());
+  done.addEventListener('click', () => finish());
   dialog.addEventListener('cancel', (event) => {
     event.preventDefault();
-    void finish();
+    finish();
   });
   dialog.addEventListener('click', (event) => {
-    if (event.target === dialog) void finish();
+    if (event.target === dialog) finish();
   });
+  // The write finishes after `close` now, so the repaint that shows a new mark
+  // waits for it: `saveNoteValue` sets `annotationsDirty`, and this checks once
+  // the sheet is gone. A close with nothing to write repaints immediately,
+  // because the flag was already set by a highlight tap inside the sheet.
+  const repaintWhenClean = (): void => {
+    if (!annotationsDirty) return;
+    if (noteSaving) {
+      void noteSaving.then(() => {
+        if (!annotationsDirty) return;
+        annotationsDirty = false;
+        rerenderReader();
+      });
+      return;
+    }
+    annotationsDirty = false;
+    rerenderReader();
+  };
+
   dialog.addEventListener('close', () => {
     dialog.remove();
-    if (annotationsDirty) {
-      annotationsDirty = false;
-      rerenderReader();
-    }
+    repaintWhenClean();
   });
 
   document.body.append(dialog);

@@ -371,7 +371,7 @@ test('a word card edits its base form, part of speech, and gloss', async ({
   await sheet.locator('.words-pair').filter({ hasText: 'German → English' }).click();
   await sheet.locator('.words-open').click();
 
-  const toggle = sheet.getByRole('button', { name: /Edit base form and gloss/ });
+  const toggle = sheet.getByRole('button', { name: /Edit base form and annotation/ });
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   const toggleHeight = await toggle.evaluate((el) => el.getBoundingClientRect().height);
   expect(toggleHeight).toBeGreaterThanOrEqual(43.5);
@@ -380,7 +380,7 @@ test('a word card edits its base form, part of speech, and gloss', async ({
 
   const base = sheet.getByLabel('Base form');
   const pos = sheet.getByLabel('Part of speech');
-  const gloss = sheet.getByLabel('Gloss');
+  const gloss = sheet.getByLabel('Annotation');
   await expect(base).toHaveValue('Haus');
   await base.fill('Haustür');
   await pos.fill('noun');
@@ -427,7 +427,7 @@ test('an edited base form may not collide with another card in the deck', async 
   await sheet.locator('.words-pair').filter({ hasText: 'German → English' }).click();
   await sheet.getByRole('searchbox', { name: 'Search saved words' }).fill('hund');
   await sheet.locator('.words-open').click();
-  await sheet.getByRole('button', { name: /Edit base form and gloss/ }).click();
+  await sheet.getByRole('button', { name: /Edit base form and annotation/ }).click();
   await sheet.getByLabel('Base form').fill('Haus');
   await sheet.getByRole('button', { name: 'Save changes' }).click();
 
@@ -542,3 +542,79 @@ test('a glossary chapter adds its terms to Words once', async ({ page }, testInf
   await page.locator('.words-pair').filter({ hasText: 'German → English' }).click();
   await expect(page.locator('.words-row')).toHaveCount(2);
 });
+
+test('a long deck draws one page of rows and grows on request', async ({ page }, testInfo) => {
+  const words = Array.from({ length: 70 }, (_, index) => `Wort${index}`);
+  const pairs = words.map((word): [string, string] => [`${word} hier.`, `${word} here.`]);
+  const fixture = testInfo.outputPath('long-deck.epub');
+  await mkdir(dirname(fixture), { recursive: true });
+  await writeFile(fixture, makeWordBookZip('Long Deck', 'de', pairs));
+  await page.goto('/DuoReader/');
+  await page.locator('input[type="file"]').setInputFiles(fixture);
+  await expect(page.locator('.pair[data-pair-id="p1"]')).toBeVisible();
+
+  // Seed straight into the store: 70 sheet errands would test the sheet, not
+  // the list, and this test is about how many rows reach the DOM.
+  const bookId = await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('duoreader');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const books = await new Promise<{ id: string; title: string }[]>((resolve, reject) => {
+      const tx = db.transaction('books', 'readonly');
+      const request = tx.objectStore('books').getAll();
+      request.onsuccess = () => resolve(request.result as { id: string; title: string }[]);
+      request.onerror = () => reject(request.error);
+    });
+    const book = books[0]!;
+    const tx = db.transaction('vocabulary', 'readwrite');
+    for (let index = 0; index < 70; index += 1) {
+      tx.objectStore('vocabulary').put({
+        id: `seed-${index}`,
+        bookId: book.id,
+        bookTitle: book.title,
+        sourceLang: 'de',
+        targetLang: 'en',
+        chapterLabel: 'Chapter 1',
+        pairId: `p${index + 1}`,
+        side: 'source',
+        start: 0,
+        end: 5,
+        term: `Wort${index}`,
+        surface: `Wort${index}`,
+        context: `Wort${index} hier.`,
+        translation: `Wort${index} here.`,
+        entry: `word ${index}`,
+        status: 'new',
+        tags: [],
+        createdAt: Date.now() + index,
+      });
+    }
+    await new Promise((resolve) => (tx.oncomplete = resolve));
+    db.close();
+    return book.id;
+  });
+  expect(bookId).toBeTruthy();
+
+  // The seeded records were written behind the app's back; a reload makes it
+  // read them the way a returning reader would. The reload lands on the
+  // library, so `Words` is opened from there directly - `openWords` starts by
+  // leaving the reader, which does not exist on this screen.
+  await page.reload();
+  await expect(page.locator('.book-card')).toBeVisible();
+  await page.getByRole('button', { name: 'Words' }).click();
+  const sheet = page.locator('.words-dialog');
+  await expect(sheet.getByRole('heading', { name: 'Words' })).toBeVisible();
+  await sheet.locator('.words-pair').filter({ hasText: 'German → English' }).click();
+
+  // The first page only: 70 rows would be 70 buttons inside a modal sheet.
+  await expect(sheet.locator('.words-row')).toHaveCount(60);
+  await expect(sheet.locator('.words-lead').first()).toBeVisible();
+  const more = sheet.locator('.words-more');
+  await expect(more).toHaveText('Show 10 more · 10 left');
+  await more.click();
+  await expect(sheet.locator('.words-row')).toHaveCount(70);
+  await expect(more).toBeHidden();
+});
+

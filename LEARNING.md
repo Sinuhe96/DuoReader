@@ -345,8 +345,8 @@ holds captures from both languages of a bilingual book. Dedupe happens on the
 save path only: re-importing an edition, promoting a gloss, and the CSV are
 unaffected.
 
-**The card edits its own fields** (0.27.0). `Edit base form and gloss ›` opens
-three inputs inside the card — `Base form`, `Part of speech`, `Gloss` — and
+**The card edits its own fields** (0.27.0). `Edit base form and annotation ›` opens
+three inputs inside the card — `Base form`, `Part of speech`, `Annotation` — and
 `Save changes` writes them back with `lemmaSource: 'user'` and, when the gloss
 changed, `glossSource: 'user'`. Typing the surface itself means "no base form"
 (the lemma is deleted, not stored as a duplicate of the surface). A base form

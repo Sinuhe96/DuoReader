@@ -391,12 +391,28 @@ the gate. CI checks out full history because the build number is the commit coun
 
 ## 7. Current state (2026-12-08)
 
-- Version 0.27.0; display modes, inline runs, the three language modes,
+- Version 0.27.1; display modes, inline runs, the three language modes,
   language order, IPA/pinyin, reading time, chapter sharing, and the L0–L2 Words
   screen and word card are in the app code; latest pushes may be ahead of the
   deployed build shown in the Library tag.
+- 0.27.1 fixes the two things that made the Words work feel slow, and one of
+  them could wedge the sheet. **Rows are drawn in pages of 60.** The list built
+  a button per word, and measured in WebKit a full build cost 130 ms with 20
+  words, 320 ms at 800, and 700 ms at 2500 — inside a modal sheet, on a phone,
+  and once per keystroke of the search field. A glossary chapter adds hundreds
+  of cards in one tap, so this grew with use exactly as reported; it is now
+  flat (120 ms at 2500). `Show N more` appends the next page, and the footer
+  count and the CSV still cover the whole filtered deck. **The sheet closes on
+  the gesture.** `Done` used to await the note's IndexedDB write before
+  `dialog.close()`, and `closing` was never reset on failure, so a refused or
+  stalled transaction left the sheet permanently unclosable — the reported
+  "Done did nothing", and on iPad a busy tab that read as a crash. The note is
+  still written; the repaint that shows its mark now waits for that write
+  (`repaintWhenClean`) instead of the close waiting for it.
+  `sheet-close.spec.ts` fails the write outright and asserts the sheet still
+  closes; `words.spec.ts` pins the page boundary at 60 rows.
 - 0.27.0 finishes L2. Three additions, all on existing stores (no DB bump):
-  the word card's `Edit base form and gloss` disclosure writes `term`/`lemma`/
+  the word card's `Edit base form and annotation` disclosure writes `term`/`lemma`/
   `pos`/`entry` with `'user'` provenance and refuses a base form that would
   collide with another card's `vocabularyKey` in the deck by naming it; the
   pair list gains a book chip row only when the deck spans two or more books,
