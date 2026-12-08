@@ -35,6 +35,7 @@ compact. Add new documents to the table above.
 | `src/reader/vocabulary.ts` | Words screen logic: `groupVocabulary` (one group per language pair, largest first, newest-first rows), `filterVocabulary`/`statusCounts`/`deckBooks` (search, status, and the per-book narrowing), `READER_STATUSES` (the three the reader sets), `vocabularyKey`/`findDuplicateVocabulary`/`mergeVocabularyEntry` (one card per headword and POS per deck), `planGlossaryBatch` (what an `Add N to Words` tap would write), `languageName`/`pairTitle`, `vocabularyCsv` (Anki field order), `vocabularyFileName`; pure, unit-tested |
 | `src/reader/position.ts` | `textPairId`, `firstPairId` (pairs first, then a plain chapter's first text block), `chapterForPair` (pair id → owning chapter, text passages included), `progressAt` — pair-based progress |
 | `src/reader/share.ts` | `chapterText(chapter, 'source' \| 'target')` — one chapter as plain text for another app: one paragraph per block, one language per share, translation skips untranslated pairs, IPA excluded; pure, unit-tested |
+| `src/log.ts` | Diagnostics ring buffer (400 entries, in memory): `logAction`/`logProblem`, `logTimed`/`logTimer`, `formatLog`, `installLogCapture` for console and uncaught errors; pure, unit-tested |
 | `src/reader/settings.ts` | Defaults, normalization, themes, `DISPLAY_MODES`, `LANGUAGE_MODES`, `LANGUAGE_ORDERS`, `IPA_PINYIN_MODES`, `resolveTheme`, `THEME_COLORS`, `THEME_HINT_KEY` |
 | `src/reader/reading-time.ts` | Session minutes (rounded-up span plus the grace minute), `localDateKey`, `formatReadingTime`; pure, unit-tested |
 | `src/reader/fonts.json` | Font catalog (`id`, `label`, `stack`, `default`) |
@@ -391,10 +392,20 @@ the gate. CI checks out full history because the build number is the commit coun
 
 ## 7. Current state (2026-12-08)
 
-- Version 0.27.1; display modes, inline runs, the three language modes,
+- Version 0.28.0; display modes, inline runs, the three language modes,
   language order, IPA/pinyin, reading time, chapter sharing, and the L0–L2 Words
   screen and word card are in the app code; latest pushes may be ahead of the
   deployed build shown in the Library tag.
+- 0.28.0 adds the diagnostics log. Three failures the reader reported never
+  reproduced in CI, so the app now records its own evidence: a 400-entry
+  in-memory ring in `src/log.ts` holding failures always and actions with their
+  timings when `Aa` → `Diagnostics` → `Record actions and timings` is on,
+  exported as `linguet-log-<stamp>.txt` with the build identity at the top. The
+  level is a stored setting (`settings.diagnostics`); nothing is sent anywhere.
+  `Chapter opened` and `Words opened` carry the chapter and deck size beside
+  the milliseconds, which is what separated "the deck grew" from "the session
+  accumulated work" in 0.27.1. `tests/log.test.ts` and `diagnostics.spec.ts`
+  pin the levels, the export, and a reload.
 - 0.27.1 fixes the two things that made the Words work feel slow, and one of
   them could wedge the sheet. **Rows are drawn in pages of 60.** The list built
   a button per word, and measured in WebKit a full build cost 130 ms with 20

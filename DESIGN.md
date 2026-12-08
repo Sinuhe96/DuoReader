@@ -778,3 +778,43 @@ does not reliably switch at the second `lang` boundary, so a mixed page stays a
 mixed result. That is a platform limitation, not a defect to chase — sharing the
 chapter as one language (§22) is the correct path for a TTS reader, and it is
 device-verified on iPhone with ElevenReader.
+
+## 23. Diagnostics
+
+The app has no server, no telemetry, and no way to ask a reader on a phone to
+open a console. Three reported failures — a Words sheet that took a second to
+open, a reader that slowed after use, a `Done` that could not close a sheet —
+were all invisible in CI for that reason. The answer is not more guessing but a
+record the reader can hand over: a bounded in-memory log in `src/log.ts`, a
+panel to control it, and one text file to export.
+
+**What is recorded.** A 400-entry ring, oldest dropped first: page-relative
+milliseconds, wall clock, level, area, message, and a detail trimmed to 600
+characters on one line. It lives in the page and is gone when the tab closes; no
+storage, no network.
+
+**Two levels, one stored setting** (`settings.diagnostics`). `basic` is the
+default and records failures only — every existing `console.warn`/`console.error`
+(a single capture installed at startup, so no `catch` site needed changing),
+`window.error`, and `unhandledrejection`. `detailed` adds the actions that can
+produce a slow or wedged screen, each with its duration and its scale: chapter
+open, Words open, and a list page draw. The distinction matters because the two
+plausible causes of "it got slower" — the deck grew, or the session accumulated
+work — give different numbers, and only a recorded one settles it.
+
+**Controls.** `Aa` → `Diagnostics`, a pushed panel in the settings dialog like
+the font list (one dialog, swapped bodies; §20 still applies). A `Record actions
+and timings` row of `aria-pressed` buttons — no native picker — the entry count,
+a twelve-line preview, `Export diagnostics`, and `Clear log`. Export writes
+`linguet-log-<stamp>.txt` through `downloadText`, the same path the Anki CSV
+uses; the header carries version, build number, commit, dirty marker, and user
+agent, so a report identifies the build that produced it. The level is written
+through the ordinary settings path and is never set by an import (§19 rule).
+
+**Cost when off.** Two function calls that return when the flag is false; the
+`basic` capture replaces `console.warn`/`console.error` once and adds two
+listeners. Nothing is measured while detailed logging is off.
+
+`tests/log.test.ts` pins levels, ring limit, trimming, timed wrappers, the throw
+path, and the export header; `tests/e2e/diagnostics.spec.ts` drives the panel in
+Chromium and WebKit, including an export and a reload that keeps the level.

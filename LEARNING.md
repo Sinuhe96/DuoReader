@@ -854,3 +854,48 @@ alongside the manual base-form field. What remains:
 | D11 | AI first feature | Word/phrase explanation with cache | L5 | Yes |
 
 Nothing above blocks L0 or L1 except the tap-mapping device test.
+
+### 5.9 Diagnostics: the app records what it cannot reproduce (0.28.0)
+
+Three reported failures — a Words sheet that took a second to open, a reader
+that slowed down after use, and a `Done` that would not close the sheet — never
+appeared in CI. The lesson is not a better guess but evidence: a reader on a
+phone has no console, so the app keeps its own bounded log in memory and hands
+it over as one text file.
+
+**What is kept.** A ring of 400 entries in `src/log.ts`: timestamp, level,
+area, message, and a 600-character detail. Nothing is written to disk or sent
+anywhere; it lives in the page until it is exported or the app is closed.
+
+**Two levels, stored as a setting** (`settings.diagnostics`, `basic` by
+default). `basic` records failures only, which is what CI can never see:
+`console.warn`/`console.error` from every existing `catch` site (captured by
+replacing the console method once at startup), plus `window.error` and
+`unhandledrejection` — the errors no handler reached. `detailed` adds the
+actions that produce a slow or stuck screen, each with its duration: chapter
+open (chapter count and ms to first paint), Words open (deck size and ms),
+list page draw, and explicit toggles.
+
+**The reader's route.** `Aa` → `Diagnostics` is a pushed panel like the font
+list: a `Record actions and timings` toggle (a row of `aria-pressed`, no
+native picker), the entry count, a 12-line preview so the decision to export is
+informed, `Export diagnostics`, and `Clear log`. Export writes
+`linguet-log-<yyyy-mm-dd-hh-mm-ss>.txt` through the same `downloadText` the CSV
+uses. The file opens with the build identity — version, build number, commit,
+dirty marker, user agent — then every entry oldest first, so a report can be
+matched to the parser that produced it. The level is a stored setting, so it
+survives a reload; it is written through the ordinary settings path and never
+by import.
+
+**Why a timing is the useful record.** "It feels slow after a while" has two
+candidate causes — the deck grew, or the session accumulated work — and the two
+produce different numbers. A `Words opened` entry carrying `2500 words · 320
+ms` settles it without a reproducer; that is how the 0.27.1 pagination was
+found. Timings are gated behind `detailed` so a reader's ordinary use pays
+nothing for a feature they will not use.
+
+`tests/log.test.ts` pins the levels, the ring limit, the detail trimming, the
+timed wrappers, the throwing path, and the export header; `diagnostics.spec.ts`
+drives the panel in Chromium and WebKit — toggle on, clear, record, export, and
+a reload that keeps the level — and proves a caught failure is recorded at the
+basic level with logging off.

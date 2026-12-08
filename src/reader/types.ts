@@ -63,6 +63,8 @@ export type LanguagesMode = 'both' | 'source' | 'target';
 /** IPA or pinyin of the source line: hidden, or one line above each sentence. */
 export type IpaPinyinMode = 'off' | 'sentence';
 
+export type DiagnosticsMode = 'basic' | 'detailed';
+
 export interface ReaderSettings {
   fontSize: number;
   lineHeight: number;
@@ -73,6 +75,11 @@ export interface ReaderSettings {
   languages: LanguagesMode;
   languageOrder: LanguageOrder;
   ipaPinyin: IpaPinyinMode;
+  /**
+   * `detailed` records actions and timings on top of failures. Off by default:
+   * a reader's phone pays nothing unless they are hunting a bug.
+   */
+  diagnostics: DiagnosticsMode;
 }
 
 export interface ReadingPosition {

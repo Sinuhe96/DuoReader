@@ -19,6 +19,7 @@ describe('reader settings', () => {
       languages: 'both',
       languageOrder: 'source-first',
       ipaPinyin: 'off',
+      diagnostics: 'basic',
     });
     expect(normalizeSettings({ fontSize: 15.4, lineHeight: 1.24, theme: 'sepia' })).toEqual({
       fontSize: 16,
@@ -29,6 +30,7 @@ describe('reader settings', () => {
       languages: 'both',
       languageOrder: 'source-first',
       ipaPinyin: 'off',
+      diagnostics: 'basic',
     });
   });
 
@@ -42,6 +44,7 @@ describe('reader settings', () => {
       languages: 'both',
       languageOrder: 'source-first',
       ipaPinyin: 'off',
+      diagnostics: 'basic',
     });
   });
 

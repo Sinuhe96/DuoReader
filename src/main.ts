@@ -1,6 +1,14 @@
 import './styles.css';
 import { registerSW } from 'virtual:pwa-register';
 import { BUILD_INFO, formatBuildTag } from './build-info';
+import {
+  clearLog,
+  formatLog,
+  installLogCapture,
+  logAction,
+  logEntries,
+  setDetailedLog,
+} from './log';
 import { fontStack, READER_FONTS } from './reader/fonts';
 import { markTextRange } from './reader/marks';
 import { parseBePubZip } from './reader/parse';
@@ -134,6 +142,8 @@ let chapter: Chapter | null = null;
 let imageUrls: string[] = [];
 let renderedBlocks: HTMLElement[] = [];
 let settings: ReaderSettings = { ...DEFAULT_SETTINGS };
+/** Mirrors settings.diagnostics; the log module owns where entries land. */
+let logFull = false;
 let settingsSaveTimer: number | undefined;
 let settingsSave: Promise<void> = Promise.resolve();
 let settingsDirty = false;
@@ -431,10 +441,40 @@ function openSettings(): void {
   mainPanel.className = 'sheet-panel';
   mainPanel.append(heading, displayRow, languagesRow, orderRow, ipaPinyinRow, fontRow);
 
+  /* Diagnostics is the second disclosure. A reader reporting "it got slow"
+     cannot open a console on a phone, so the app records its own evidence and
+     hands it over as a text file. Basic keeps failures; detailed adds actions
+     and timings. Nothing leaves the device unless Export is tapped. */
+  const logRow = document.createElement('button');
+  logRow.type = 'button';
+  logRow.className = 'setting-disclosure';
+  logRow.id = 'settings-log';
+  const logRowName = document.createElement('span');
+  logRowName.className = 'setting-disclosure-name';
+  logRowName.textContent = 'Diagnostics';
+  const logValue = document.createElement('span');
+  logValue.className = 'setting-disclosure-value';
+  logValue.id = 'settings-log-value';
+  logValue.textContent = logFull ? 'Detailed' : 'Basic';
+  const logChevron = document.createElement('span');
+  logChevron.className = 'setting-chevron';
+  logChevron.textContent = '›';
+  logChevron.setAttribute('aria-hidden', 'true');
+  logRow.append(logRowName, logValue, logChevron);
+  const logNote = document.createElement('p');
+  logNote.className = 'setting-note';
+  logNote.textContent = 'Kept on this device. Exported only when you tap it.';
+  mainPanel.append(logRow, logNote);
+
   const fontPanel = document.createElement('section');
   fontPanel.className = 'sheet-panel';
   fontPanel.id = 'settings-font-panel';
   fontPanel.hidden = true;
+
+  const logPanel = document.createElement('section');
+  logPanel.className = 'sheet-panel';
+  logPanel.id = 'settings-log-panel';
+  logPanel.hidden = true;
 
   const fontBack = document.createElement('button');
   fontBack.type = 'button';
@@ -468,21 +508,124 @@ function openSettings(): void {
         updateSettings({ fontFamily: font.id });
         fontValue.textContent = font.label;
       }
-      showPanel(false);
+      showPanel('main');
     });
     fontList.append(option);
   }
 
   fontPanel.append(fontBack, fontHeading, fontList);
 
-  const showPanel = (font: boolean): void => {
-    mainPanel.hidden = font;
-    fontPanel.hidden = !font;
-    dialog.setAttribute('aria-labelledby', font ? 'settings-font-title' : 'settings-title');
-    (font ? fontHeading : heading).focus();
+  const logBack = document.createElement('button');
+  logBack.type = 'button';
+  logBack.className = 'sheet-back';
+  logBack.textContent = '‹ Reading settings';
+
+  const logHeading = document.createElement('h2');
+  logHeading.id = 'settings-log-title';
+  logHeading.textContent = 'Diagnostics';
+  logHeading.tabIndex = -1;
+
+  const logToggle = document.createElement('button');
+  logToggle.type = 'button';
+  logToggle.className = 'setting-disclosure log-toggle';
+  logToggle.id = 'settings-log-toggle';
+  const logToggleName = document.createElement('span');
+  logToggleName.className = 'setting-disclosure-name';
+  logToggleName.textContent = 'Record actions and timings';
+  const logToggleValue = document.createElement('span');
+  logToggleValue.className = 'setting-disclosure-value';
+  logToggleValue.id = 'settings-log-toggle-value';
+  logToggleValue.textContent = logFull ? 'On' : 'Off';
+  const logToggleChevron = document.createElement('span');
+  logToggleChevron.className = 'setting-chevron';
+  logToggleChevron.setAttribute('aria-hidden', 'true');
+  logToggleChevron.textContent = '›';
+  logToggle.append(logToggleName, logToggleValue, logToggleChevron);
+  logToggle.setAttribute('aria-pressed', String(logFull));
+
+  const logCount = document.createElement('p');
+  logCount.className = 'setting-note';
+  logCount.id = 'settings-log-count';
+  const logPreview = document.createElement('pre');
+  logPreview.className = 'log-preview';
+  logPreview.id = 'settings-log-preview';
+  logPreview.textContent = 'Nothing recorded yet.';
+
+  const refreshPreview = (): void => {
+    const list = logEntries();
+    logCount.textContent = `${list.length} ${list.length === 1 ? 'entry' : 'entries'} kept`;
+    logPreview.textContent =
+      list.length === 0
+        ? 'Nothing recorded yet.'
+        : list
+            .slice(-12)
+            .map((entry) => `${entry.level.toUpperCase()} ${entry.area}: ${entry.message}`)
+            .join('\n');
   };
-  fontRow.addEventListener('click', () => showPanel(true));
-  fontBack.addEventListener('click', () => showPanel(false));
+
+  logToggle.addEventListener('click', () => {
+    logFull = !logFull;
+    setDetailedLog(logFull);
+    logToggleValue.textContent = logFull ? 'On' : 'Off';
+    logValue.textContent = logFull ? 'Detailed' : 'Basic';
+    logToggle.setAttribute('aria-pressed', String(logFull));
+    updateSettings({ diagnostics: logFull ? 'detailed' : 'basic' });
+    logAction('diagnostics', logFull ? 'Detailed logging on' : 'Detailed logging off');
+    void flushSettings();
+    refreshPreview();
+  });
+
+  const logExport = document.createElement('button');
+  logExport.type = 'button';
+  logExport.className = 'settings-close log-export';
+  logExport.textContent = 'Export diagnostics';
+  logExport.addEventListener('click', () => {
+    const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+    downloadText(
+      `linguet-log-${stamp}.txt`,
+      formatLog(
+        {
+          version: BUILD_INFO.version,
+          build: BUILD_INFO.build,
+          commit: BUILD_INFO.commit,
+          dirty: BUILD_INFO.dirty,
+          userAgent: navigator.userAgent,
+          detailed: logFull,
+        },
+        logEntries(),
+      ),
+      'text/plain;charset=utf-8',
+    );
+    logAction('diagnostics', 'Log exported');
+    refreshPreview();
+  });
+
+  const logClear = document.createElement('button');
+  logClear.type = 'button';
+  logClear.className = 'log-clear';
+  logClear.textContent = 'Clear log';
+  logClear.addEventListener('click', () => {
+    clearLog();
+    refreshPreview();
+  });
+
+  logPanel.append(logBack, logHeading, logToggle, logCount, logPreview, logExport, logClear);
+
+  type Panel = 'main' | 'font' | 'log';
+  const showPanel = (panel: Panel): void => {
+    mainPanel.hidden = panel !== 'main';
+    fontPanel.hidden = panel !== 'font';
+    logPanel.hidden = panel !== 'log';
+    const title =
+      panel === 'font' ? 'settings-font-title' : panel === 'log' ? 'settings-log-title' : 'settings-title';
+    dialog.setAttribute('aria-labelledby', title);
+    (panel === 'font' ? fontHeading : panel === 'log' ? logHeading : heading).focus();
+    if (panel === 'log') refreshPreview();
+  };
+  fontRow.addEventListener('click', () => showPanel('font'));
+  fontBack.addEventListener('click', () => showPanel('main'));
+  logRow.addEventListener('click', () => showPanel('log'));
+  logBack.addEventListener('click', () => showPanel('main'));
 
   const sizeRow = document.createElement('label');
   sizeRow.className = 'setting';
@@ -556,7 +699,7 @@ function openSettings(): void {
 
   close.addEventListener('click', () => void closeSettings());
 
-  dialog.append(mainPanel, fontPanel, close);
+  dialog.append(mainPanel, fontPanel, logPanel, close);
   dialog.addEventListener('close', () => {
     dialog.remove();
   });
@@ -747,7 +890,12 @@ async function deliverChapter(
 }
 
 function downloadCsv(fileName: string, body: string): void {
-  const blob = new Blob(['\uFEFF', body], { type: 'text/csv;charset=utf-8' });
+  downloadText(fileName, `\uFEFF${body}`, 'text/csv;charset=utf-8');
+}
+
+/** Save one text payload to the device; the only way anything leaves the app. */
+function downloadText(fileName: string, body: string, type: string): void {
+  const blob = new Blob([body], { type });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
@@ -1241,6 +1389,13 @@ function openWords(): void {
         more.addEventListener('click', reveal);
         list.append(more);
       }
+      if (visible.length > PAGE) {
+        logAction(
+          'words',
+          'List page drawn',
+          `${Math.min(PAGE, visible.length)} of ${visible.length} rows`,
+        );
+      }
       exportButton.disabled = visible.length === 0 || exporting;
       exportButton.textContent = `Export ${visible.length} ${
         visible.length === 1 ? 'word' : 'words'
@@ -1632,11 +1787,19 @@ function openWords(): void {
   document.body.append(dialog);
   dialog.showModal();
   renderPairs(true);
+  // The two numbers that explain "opening Words takes a second": how long the
+  // store read took, and how big the deck was when it did.
+  const openedAt = performance.now();
   void (async () => {
     try {
       entries = await listVocabulary();
       groups = groupVocabulary(entries);
       renderPairs();
+      logAction(
+        'words',
+        'Words opened',
+        `${entries.length} words · ${Math.round(performance.now() - openedAt)} ms`,
+      );
     } catch (cause) {
       console.warn('Could not load saved words.', cause);
       renderPairs(false, 'Could not load saved words.');
@@ -1908,6 +2071,7 @@ async function openBook(
   clearPositionTimer();
   // Opening another book is a control action: exact span, no grace minute.
   void endReadingSession('interactive');
+  const openStartedAt = performance.now();
   try {
     const [loaded, saved] = await Promise.all([
       loadBook(id),
@@ -1938,7 +2102,13 @@ async function openBook(
     currentPairId = restorePair ?? firstPairId(chapter);
     restoring = Boolean(restorePair);
 
+    const loadMs = Math.round(performance.now() - openStartedAt);
     renderReader({ eagerImages: Boolean(restorePair) });
+    logAction(
+      'reader',
+      'Chapter opened',
+      `${loaded.chapters.length} chapters · chapter ${chapter.index + 1} · ${loadMs} ms to first paint`,
+    );
     // Count from the first painted chapter, not from the end of image decoding:
     // a reader who leaves during restore still spent that moment reading.
     beginReadingSession(loaded.id);
@@ -3750,6 +3920,9 @@ async function boot(): Promise<void> {
     console.warn('Could not read reader settings; using defaults.', cause);
     settings = { ...DEFAULT_SETTINGS };
   }
+  logFull = settings.diagnostics === 'detailed';
+  setDetailedLog(logFull);
+  logAction('boot', 'App started', formatBuildTag(BUILD_INFO));
   applySettings();
 
   app.addEventListener('scroll', handleScroll, { passive: true });
@@ -3824,4 +3997,6 @@ registerSW({
   },
 });
 
+installLogCapture();
+// Settings arrive asynchronously; until then only failures are kept.
 void boot();

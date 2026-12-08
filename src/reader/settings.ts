@@ -1,5 +1,6 @@
 import { DEFAULT_FONT_ID, normalizeFontId } from './fonts';
 import type {
+  DiagnosticsMode,
   DisplayMode,
   IpaPinyinMode,
   LanguageOrder,
@@ -23,6 +24,7 @@ export const DEFAULT_SETTINGS: ReaderSettings = {
   languages: 'both',
   languageOrder: 'source-first',
   ipaPinyin: 'off',
+  diagnostics: 'basic',
 };
 
 /** The `Text size` slider's one range; the reader renders `--reader-size` in px. */
@@ -88,6 +90,10 @@ function isIpaPinyinMode(value: unknown): value is IpaPinyinMode {
   return value === 'off' || value === 'sentence';
 }
 
+function isDiagnosticsMode(value: unknown): value is DiagnosticsMode {
+  return value === 'basic' || value === 'detailed';
+}
+
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
@@ -134,5 +140,8 @@ export function normalizeSettings(value: unknown): ReaderSettings {
       : isIpaPinyinMode(legacy.pinyin)
         ? legacy.pinyin
         : DEFAULT_SETTINGS.ipaPinyin,
+    diagnostics: isDiagnosticsMode(raw.diagnostics)
+      ? raw.diagnostics
+      : DEFAULT_SETTINGS.diagnostics,
   };
 }

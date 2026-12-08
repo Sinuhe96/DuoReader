@@ -77,8 +77,19 @@ test('every bar and sheet control is one tap target tall', async ({ page }, test
   const settings = page.locator('.settings-dialog');
   await expect(settings).toBeVisible();
   await expectTapTarget(settings.locator('.segment'), 'settings choices');
-  await expectTapTarget(settings.locator('.setting-disclosure'), 'font row');
-  await expectTapTarget(settings.locator('.settings-close'), 'settings Done');
+  // The visible panel only: a hidden panel's rows measure 0, and each
+  // disclosure opens its own panel.
+  await expectTapTarget(
+    settings.locator('.sheet-panel:not([hidden]) .setting-disclosure'),
+    'settings rows',
+  );
+  await expectTapTarget(settings.locator('.settings-close:not(.log-export)'), 'settings Done');
+
+  await settings.locator('#settings-log').click();
+  await expectTapTarget(settings.locator('#settings-log-toggle'), 'log toggle');
+  await expectTapTarget(settings.locator('.log-export'), 'log export');
+  await expectTapTarget(settings.locator('.log-clear'), 'log clear');
+  await settings.getByRole('button', { name: '‹ Reading settings' }).click();
   await settings.getByRole('button', { name: 'Done', exact: true }).click();
 
   await page.getByRole('button', { name: 'Chapter list' }).click();
