@@ -396,12 +396,22 @@ the gate. CI checks out full history because the build number is the commit coun
    helpers live in `tools/lib/cli.ts`; import them instead of slicing `argv` in
    a new entry point.
 
-## 7. Current state (2026-12-08)
+## 7. Current state (2026-12-09)
 
-- Version 0.28.0; display modes, inline runs, the three language modes,
+- Version 0.28.1; display modes, inline runs, the three language modes,
   language order, IPA/pinyin, reading time, chapter sharing, and the L0–L2 Words
   screen and word card are in the app code; latest pushes may be ahead of the
   deployed build shown in the Library tag.
+- 0.28.1 stops the reading screen from widening past a phone viewport. `body`
+  is a two-row grid and both rows shared its implicit `auto` column, so the
+  reading bar's nowrap book title set the column's min-content width; a long
+  title (Mademoiselle Fifi's, 67 chars) made the bar and `#app` 674 px wide on
+  a 375 px screen, and the viewport never scrolls, so the story was clipped at
+  the right edge. The column is now `minmax(0, 1fr)` — the rule `.book-list`
+  already carries — and the title ellipsizes inside the bar. `reader-width.spec.ts`
+  pins it; the diagnostics export assertion now matches the version line's
+  shape instead of the literal `0.28.0`, which is what failed the first
+  deployment of the fix.
 - 0.28.0 adds the diagnostics log. Three failures the reader reported never
   reproduced in CI, so the app now records its own evidence: a 400-entry
   in-memory ring in `src/log.ts` holding failures always and actions with their

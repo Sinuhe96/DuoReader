@@ -69,7 +69,7 @@ test('diagnostics logs actions and exports them as a text file', async ({ page }
   expect(download.suggestedFilename()).toMatch(/^linguet-log-\d{4}-\d{2}-\d{2}-\d{2}-\d{2}-\d{2}\.txt$/);
   const text = await readFile(await download.path(), 'utf8');
   expect(text).toContain('Linguet diagnostics');
-  expect(text).toContain('version 0.28.0');
+  expect(text).toMatch(/^version \d+\.\d+\.\d+ · build \d+/m);
   expect(text).toContain('level detailed');
   expect(text).toMatch(/diagnostics: Detailed logging (on|off)/);
 
