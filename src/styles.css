@@ -68,6 +68,11 @@ html {
 
 body {
   display: grid;
+  /* `minmax(0, 1fr)`, not the implicit `auto`: both rows share this one
+     column, so the bar's nowrap book title would set its min-content width.
+     A long title then widened the bar and `#app` together past a phone screen
+     and, because the viewport never scrolls, clipped the story at the edge. */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
   margin: 0;
   height: 100%;

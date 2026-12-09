@@ -184,6 +184,12 @@ the gate. CI checks out full history because the build number is the commit coun
   the reporter's page-zoom suspicion was consistent, not proven). Anchors use
   the pane's own `getBoundingClientRect().top` — `scrollTop() + rect.top` is
   content-relative, so the bar's height must come back out of it.
+  The body grid's one column is `minmax(0, 1fr)`, not the implicit `auto`:
+  both rows share it, so the bar's nowrap book title would set the column's
+  min-content width, and a long title (`Mademoiselle Fifi and Other
+  Stories--Bilingual Edition (English / French)`, 0.28.1) widened the bar and
+  `#app` together past a 390 px screen; the viewport never scrolls, so the
+  story was clipped at the right edge. `reader-width.spec.ts` pins it.
   `sheet-scroll.spec.ts` pins that the bar is outside `#app`, `static`,
   filterless, opaque, and ends exactly where the pane begins. A sheet still
   cannot reach the story, because `#app` is not an ancestor of any `<dialog>`.
